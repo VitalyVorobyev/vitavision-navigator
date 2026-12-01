@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "owner": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timezone": {
+      "default": "Europe/Berlin",
+      "type": "string"
+    },
+    "orgs": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "repos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "repo": {
+            "type": "string",
+            "pattern": "^([\\w.-]+\\/)?[\\w.-]+$"
+          },
+          "tier": {
+            "type": "string",
+            "enum": ["core", "active", "archive"]
+          },
+          "tags": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "group": {
+            "type": "string"
+          },
+          "packages": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "registry": {
+                  "type": "string",
+                  "enum": ["crates", "npm", "pypi"]
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "manifest": {
+                  "type": "string"
+                }
+              },
+              "required": ["registry", "name"]
+            }
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": ["repo", "tier"]
+      }
+    }
+  },
+  "required": ["owner", "repos"]
+}

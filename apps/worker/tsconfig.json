@@ -1,0 +1,9 @@
+{
+  "extends": "@vitavision/config-ts/tsconfig.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "lib": ["ES2024"],
+    "types": ["@cloudflare/workers-types", "bun"]
+  },
+  "include": ["src", "test"]
+}

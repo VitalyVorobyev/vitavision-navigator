@@ -1,0 +1,5 @@
+{
+  "extends": "@vitavision/config-ts/tsconfig.json",
+  "compilerOptions": { "allowImportingTsExtensions": true, "types": ["bun"] },
+  "include": ["src", "test", "scripts"]
+}

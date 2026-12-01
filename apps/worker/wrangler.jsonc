@@ -1,0 +1,23 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "vitavision-navigator",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // The API is the Worker's; everything else is the app.
+    "run_worker_first": ["/api/*"],
+  },
+  "vars": {
+    "DATA_REPO": "VitalyVorobyev/vitavision-navigator-data",
+    "DATA_BRANCH": "main",
+    // Cloudflare Access: your team domain and the application's AUD tag (Zero Trust → Access → Applications).
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": "",
+  },
+  // Secrets (wrangler secret put): GITHUB_TOKEN. Local development: .dev.vars (see .dev.vars.example).
+  "observability": { "enabled": true },
+}

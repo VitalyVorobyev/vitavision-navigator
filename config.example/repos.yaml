@@ -1,0 +1,16 @@
+# Copy to config/repos.yaml in your data repo, or generate one: bun tools/seed-config.ts <owner> --out <path>
+owner: your-github-login
+timezone: Europe/Berlin
+repos:
+  - repo: my-core-library
+    tier: core
+    tags: [rust, cv]
+    group: libraries
+    note: The thing I most want people to use.
+    packages:
+      - { registry: crates, name: my-core-library }
+  - repo: my-web-app
+    tier: active
+    tags: [typescript]
+  - repo: an-old-experiment
+    tier: archive

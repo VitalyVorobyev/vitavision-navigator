@@ -1,0 +1,46 @@
+# vitavision-navigator
+
+A private navigator over your GitHub repos, plus Claude agents that run on a schedule and tell you what is worth doing next.
+
+- **Navigator**: health cards for every tracked repo, a dependency map of your own packages, and a living roadmap per repo.
+- **Today**: every morning, the 3–5 things that would add the most value, ranked against your own goals. Each one comes with one-tap actions.
+- **Weekly**: on Mondays, gaps, ideas and cross-repo synergies for each core repo.
+- **Do it**: approve a suggestion and an agent opens a PR for it.
+
+It is a phone-first PWA served by a Cloudflare Worker behind Cloudflare Access. The agents are Claude Code cloud routines.
+
+```
+ Worker cron ─► collector ─► data repo: snapshots/latest.json
+ Routine "daily" / "weekly" ─► briefs/*.json, roadmaps/*.md ─► push notification
+ PWA ─► Worker /api (Access) ─► GitHub REST: read data, record feedback, create issues, queue tasks
+ "Do it" ─► queue/tasks/<id>.json ─► routine "executor" ─► PR
+```
+
+The code is public. Your data (config, snapshots, briefs, feedback) lives in a separate **private** repo; its layout is described in [docs/data-repo.md](docs/data-repo.md).
+
+## Layout
+
+| Path | What |
+|---|---|
+| `apps/web` | React 19 + Vite PWA on [`@vitavision/ui`](https://github.com/VitalyVorobyev/lab-ui) |
+| `apps/worker` | Hono Worker: static assets, `/api`, cron collector |
+| `packages/schema` | Zod schemas for every data-repo document; `json/` holds the generated JSON Schema the agents read |
+| `agents/` | The routines' prompts, under version control |
+| `tools/` | `seed-config.ts` (first `repos.yaml` from your activity) and `validate.ts` (agents run it before every commit) |
+| `config.example/` | Starting points for `repos.yaml` and `goals.md` |
+
+## Develop
+
+```bash
+bun install
+cp apps/worker/.dev.vars.example apps/worker/.dev.vars   # add a GitHub token
+bun run dev:worker    # wrangler dev on :8787
+bun run dev           # vite on :5173, proxies /api to the worker
+bun run check         # lint, format, typecheck, test, build
+```
+
+Setup and deployment: [docs/setup.md](docs/setup.md).
+
+## License
+
+MIT or Apache-2.0, at your option.

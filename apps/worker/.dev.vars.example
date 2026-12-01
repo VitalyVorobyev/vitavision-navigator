@@ -1,0 +1,4 @@
+# Copy to .dev.vars for `wrangler dev`. Never commit .dev.vars.
+GITHUB_TOKEN=github_pat_...
+# Skip the Cloudflare Access check locally. Never set this in production.
+DEV_SKIP_ACCESS=1

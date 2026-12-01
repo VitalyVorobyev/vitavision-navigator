@@ -1,0 +1,17 @@
+{
+  "name": "@navigator/schema",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./json/*": "./json/*"
+  },
+  "scripts": {
+    "gen": "bun scripts/gen-json-schema.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

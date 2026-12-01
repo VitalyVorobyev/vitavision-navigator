@@ -1,0 +1,22 @@
+{
+  "name": "@navigator/worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "bun run --cwd ../web build && wrangler deploy",
+    "types": "wrangler types",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@navigator/schema": "workspace:*",
+    "hono": "4.13.23",
+    "jose": "6.2.19",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261129.1",
+    "wrangler": "4.169.1"
+  }
+}
