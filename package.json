@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "bun run --cwd apps/web dev",
     "dev:worker": "bun run --cwd apps/worker dev",
+    "dev:data": "bun tools/dev-data-server.ts ../vitavision-navigator-data",
     "build": "bun run --cwd apps/web build",
     "typecheck": "bun run --filter '*' typecheck && tsc --noEmit -p tools",
     "test": "bun run --filter '*' test",

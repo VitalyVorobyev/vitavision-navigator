@@ -33,11 +33,12 @@ The code is public. Your data (config, snapshots, briefs, feedback) lives in a s
 
 ```bash
 bun install
-cp apps/worker/.dev.vars.example apps/worker/.dev.vars   # add a GitHub token
-bun run dev:worker    # wrangler dev on :8787
-bun run dev           # vite on :5173, proxies /api to the worker
+bun run dev:data      # serves /api/data from ../vitavision-navigator-data on :8787 (no token needed)
+bun run dev           # vite on :5173, proxies /api to :8787
 bun run check         # lint, format, typecheck, test, build
 ```
+
+To run the real Worker against GitHub instead of `dev:data`: copy `apps/worker/.dev.vars.example` to `.dev.vars`, add a token, and run `bun run dev:worker`.
 
 Setup and deployment: [docs/setup.md](docs/setup.md).
 
