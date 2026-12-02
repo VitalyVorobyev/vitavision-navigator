@@ -35,7 +35,8 @@ function fromBase64(b64: string): string {
 export class GitHub {
   constructor(
     private readonly token: string,
-    private readonly fetcher: typeof fetch = fetch,
+    // Wrapped: the Workers runtime rejects `fetch` called as a method of another object ("Illegal invocation").
+    private readonly fetcher: typeof fetch = (input, init) => fetch(input, init),
   ) {}
 
   async request(path: string, init: RequestInit & { accept?: string } = {}): Promise<Response> {
