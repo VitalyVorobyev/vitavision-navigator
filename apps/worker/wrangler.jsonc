@@ -14,10 +14,9 @@
   "vars": {
     "DATA_REPO": "VitalyVorobyev/vitavision-navigator-data",
     "DATA_BRANCH": "main",
-    // Cloudflare Access: your team domain and the application's AUD tag (Zero Trust → Access → Applications).
-    "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": "",
   },
-  // Secrets (wrangler secret put): GITHUB_TOKEN. Local development: .dev.vars (see .dev.vars.example).
+  // Secrets (wrangler secret put): GITHUB_TOKEN, and for Cloudflare Access ACCESS_TEAM_DOMAIN
+  // (<team>.cloudflareaccess.com) and ACCESS_AUD (the application's AUD tag). Until both are set the
+  // API answers 401. Local development: .dev.vars (see .dev.vars.example).
   "observability": { "enabled": true },
 }

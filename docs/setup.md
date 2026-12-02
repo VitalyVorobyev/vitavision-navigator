@@ -48,14 +48,24 @@ bun run deploy                         # builds the app and deploys
 
 Until this is done, the API answers every request with 401, so nothing is exposed.
 
-1. Cloudflare dashboard → Zero Trust → Access → Applications → **Add an application → Self-hosted**.
-   - Domain: the Worker's hostname from step 3.
-   - Policy: **Allow**, Include → Emails → your email. Identity provider: one-time PIN works out of the box. GitHub login is nicer and takes a few minutes to set up under Settings → Authentication.
-   - Session duration: **1 month**, so the installed phone app rarely asks you to sign in.
-2. Copy the application's **Application Audience (AUD) tag**, and your team domain (`<team>.cloudflareaccess.com`, under Settings → Custom Pages). Put them into `ACCESS_AUD` and `ACCESS_TEAM_DOMAIN` in `wrangler.jsonc` and deploy again.
-3. Workers → vitavision-navigator → Settings → Domains & Routes: disable the `workers.dev` route if you use a custom domain. Access only guards the hostname it is configured for.
+The quickest way, for the `workers.dev` hostname:
 
-Check: opening the URL in a private window should show the Access login, and `curl -s https://<host>/api/health` should not return `{"ok":true}`.
+1. Workers & Pages → vitavision-navigator → Settings → Domains & Routes → `workers.dev` → **Enable Cloudflare Access**. The first time, Cloudflare asks you to pick a Zero Trust team name and the Free plan.
+2. Open **Manage Cloudflare Access**. It shows the application's **AUD tag** and the JWKS URL, `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`.
+3. Zero Trust → Access → Applications → the new application:
+   - Policy: **Allow**, Include → Emails → your email only. Identity provider: one-time PIN works out of the box. GitHub login is nicer and takes a few minutes under Settings → Authentication.
+   - Session duration: **1 month**, so the installed phone app rarely asks you to sign in.
+4. Store both values as secrets (no redeploy needed):
+
+   ```bash
+   cd apps/worker
+   bunx wrangler secret put ACCESS_TEAM_DOMAIN   # <team>.cloudflareaccess.com
+   bunx wrangler secret put ACCESS_AUD           # the AUD tag
+   ```
+
+On a custom domain instead: create a **Self-hosted** application for that hostname under Zero Trust → Access → Applications, with the same policy, then disable the `workers.dev` route. Access only guards the hostnames it is configured for.
+
+Check: opening the URL in a private window shows the Access login, and after signing in the Repos tab loads.
 
 ## 5. Install on your phone
 
