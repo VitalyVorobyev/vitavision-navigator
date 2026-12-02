@@ -56,6 +56,8 @@ export const RepoSnapshot = z.object({
     tag: z.string().optional(),
     at: Timestamp.optional(),
     url: Url.optional(),
+    /** The latest release is a prerelease (an rc, a beta). */
+    prerelease: z.boolean().optional(),
     /** Commits on the default branch since the last release tag; absent when unknown. */
     commitsSince: z.number().int().optional(),
   }),

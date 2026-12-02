@@ -47,13 +47,28 @@ const routes = {
       { head_sha: "x", name: "CI", status: "completed", conclusion: "success", html_url: "https://x", updated_at: "2026-12-01T00:00:00Z" },
     ],
   },
-  "/repos/me/lib/releases/latest": {
-    tag_name: "v0.5.0",
-    published_at: "2026-11-01T00:00:00Z",
-    html_url: "https://github.com/me/lib/releases/v0.5.0",
-  },
+  // A newer prerelease wins over the last stable release; drafts never count.
+  "/repos/me/lib/releases": [
+    { tag_name: "v0.7.0", published_at: null, html_url: "https://github.com/me/lib/releases/v0.7.0", draft: true, prerelease: false },
+    {
+      tag_name: "v0.6.0-rc.1",
+      published_at: "2026-11-20T00:00:00Z",
+      html_url: "https://github.com/me/lib/releases/v0.6.0-rc.1",
+      draft: false,
+      prerelease: true,
+    },
+    {
+      tag_name: "v0.5.0",
+      published_at: "2026-11-01T00:00:00Z",
+      html_url: "https://github.com/me/lib/releases/v0.5.0",
+      draft: false,
+      prerelease: false,
+    },
+  ],
   "/repos/me/lib/compare/": { ahead_by: 12 },
-  "/repos/me/app/releases/latest": { tag_name: "v0.1.0", published_at: null, html_url: "https://github.com/me/app/releases/v0.1.0" },
+  "/repos/me/app/releases": [
+    { tag_name: "v0.1.0", published_at: null, html_url: "https://github.com/me/app/releases/v0.1.0", draft: false, prerelease: false },
+  ],
   "/repos/me/lib/commits": new Array(5).fill({}),
   "/repos/me/lib/git/trees/": {
     sha: "tree-lib",
@@ -108,11 +123,11 @@ describe("collect", () => {
     const lib = snapshot.repos.find((r) => r.name === "lib")!;
     const app = snapshot.repos.find((r) => r.name === "app")!;
 
-    expect(lib.release).toMatchObject({ tag: "v0.5.0", commitsSince: 12 });
+    expect(lib.release).toMatchObject({ tag: "v0.6.0-rc.1", prerelease: true, commitsSince: 12 });
     expect(lib.packages).toEqual([
       { registry: "crates", name: "lib-core", version: "0.5.0", downloadsTotal: 1200, url: "https://crates.io/crates/lib-core" },
     ]);
-    expect(lib.attentionReasons).toEqual(["12 commits since v0.5.0"]);
+    expect(lib.attentionReasons).toEqual(["12 commits since v0.6.0-rc.1"]);
 
     expect(app.ci.status).toBe("failure");
     expect(app.pulls).toEqual({ open: 1, external: 1, bots: 0, oldestExternalDays: 7 });
@@ -155,7 +170,7 @@ test("a failing compare call drops the count, not the repo", async () => {
   };
   const { snapshot } = await collect({ config, gh: new GitHubClient("t", fetcher), lookup, now: NOW });
   const lib = snapshot.repos.find((r) => r.name === "lib");
-  expect(lib?.release).toMatchObject({ tag: "v0.5.0" });
+  expect(lib?.release).toMatchObject({ tag: "v0.6.0-rc.1", prerelease: true });
   expect(lib?.release.commitsSince).toBeUndefined();
   expect(snapshot.errors.map((e) => e.repo)).toEqual(["gone"]);
 });

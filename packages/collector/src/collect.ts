@@ -297,7 +297,13 @@ export function ciStatus(allRuns: GhRun[]): Health["ci"] {
 
 async function latestRelease(gh: GitHubClient, repo: GhRepo): Promise<Health["release"]> {
   const r = repo.full_name;
-  const release = await gh.get<{ tag_name: string; published_at: string | null; html_url: string }>(`/repos/${r}/releases/latest`);
+  // Not /releases/latest: it skips prereleases, and an rc series is exactly when "commits since" matters.
+  const releases = await gh.get<{ tag_name: string; published_at: string | null; html_url: string; draft: boolean; prerelease: boolean }[]>(
+    `/repos/${r}/releases?per_page=10`,
+  );
+  const release = (releases ?? [])
+    .filter((rel) => !rel.draft)
+    .sort((a, b) => (b.published_at ?? "").localeCompare(a.published_at ?? ""))[0];
   let tag = release?.tag_name;
   if (!tag) tag = (await gh.get<{ name: string }[]>(`/repos/${r}/tags?per_page=1`))?.[0]?.name;
   if (!tag) return {};
@@ -309,6 +315,7 @@ async function latestRelease(gh: GitHubClient, repo: GhRepo): Promise<Health["re
     tag,
     ...(release?.published_at ? { at: release.published_at } : {}),
     ...(release ? { url: release.html_url } : {}),
+    ...(release?.prerelease ? { prerelease: true } : {}),
     ...(compare ? { commitsSince: compare.ahead_by } : {}),
   };
 }
