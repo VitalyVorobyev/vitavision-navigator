@@ -95,6 +95,7 @@ const config: ReposConfig = {
     { repo: "app", tier: "active", tags: [], packages: [] },
     { repo: "old", tier: "archive", tags: [], packages: [] },
     { repo: "gone", tier: "active", tags: [], packages: [] },
+    { repo: "private-old", tier: "archive", tags: [], packages: [] },
   ],
 };
 

@@ -58,4 +58,6 @@ test("ciStatus looks at every workflow on the latest commit", () => {
   ).toMatchObject({ status: "failure", workflow: "Docs" });
   expect(ciStatus([run("b", "CI", "in_progress", null), run("a", "CI", "completed", "failure")]).status).toBe("running");
   expect(ciStatus([run("b", "CI", "completed", "success"), run("a", "CI", "completed", "failure")]).status).toBe("success");
+  const dependabot = { ...run("c", "npm_and_yarn in /frontend", "completed", "failure"), event: "dynamic" };
+  expect(ciStatus([dependabot, run("b", "CI", "completed", "success")]).status).toBe("success");
 });

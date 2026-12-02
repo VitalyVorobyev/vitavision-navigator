@@ -34,6 +34,8 @@ interface GhUser {
 }
 interface GhRun {
   head_sha: string;
+  /** `dynamic` for GitHub-run jobs (Dependabot updates, Pages builds): not the repo's own CI. */
+  event?: string;
   status: string;
   conclusion: string | null;
   name: string;
@@ -106,7 +108,9 @@ export async function collect({
       const name = fullName(entry.repo);
       const repo = base.get(name.toLowerCase());
       if (!repo) {
-        errors.push({ repo: entry.repo, error: "not visible to the collector's token (private, renamed or deleted?)" });
+        // Old private repos in the archive tier are expected to be invisible to the workflow's token.
+        if (entry.tier !== "archive")
+          errors.push({ repo: entry.repo, error: "not visible to the collector's token (private, renamed or deleted?)" });
         return null;
       }
       try {
@@ -279,7 +283,8 @@ async function repoHealth(gh: GitHubClient, repo: GhRepo, tier: Tier, owner: str
 }
 
 /** The default branch's CI: all workflow runs on its latest commit that has runs. */
-export function ciStatus(runs: GhRun[]): Health["ci"] {
+export function ciStatus(allRuns: GhRun[]): Health["ci"] {
+  const runs = allRuns.filter((run) => run.event !== "dynamic");
   const head = runs[0];
   if (!head) return { status: "none" };
   const latest = runs.filter((run) => run.head_sha === head.head_sha);

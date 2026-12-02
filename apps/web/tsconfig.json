@@ -1,5 +1,7 @@
 {
   "extends": "@vitavision/config-ts/tsconfig.json",
   "compilerOptions": { "allowImportingTsExtensions": true, "types": ["vite/client"] },
-  "include": ["src", "vite.config.ts", "vitest.config.ts"]
+  "include": ["src", "vite.config.ts", "vitest.config.ts"],
+  // The service worker has its own project: worker globals instead of the DOM.
+  "exclude": ["src/sw"]
 }

@@ -26,3 +26,21 @@ describe("Access gate", () => {
     expect(await res.json()).toEqual({ subject: "dev@localhost", kind: "user" });
   });
 });
+
+describe("refresh", () => {
+  test("dispatches the collect workflow on the data repo", async () => {
+    const calls: { url: string; body: string }[] = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: input instanceof Request ? input.url : input.toString(), body: init?.body as string });
+      return Promise.resolve(new Response(null, { status: 204 }));
+    }) as typeof fetch;
+    try {
+      const res = await app.request("/api/refresh", { method: "POST" }, { ...env, DEV_SKIP_ACCESS: "1" });
+      expect(res.status).toBe(200);
+      expect(calls).toEqual([{ url: "https://api.github.com/repos/o/r/actions/workflows/collect.yml/dispatches", body: '{"ref":"main"}' }]);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+});

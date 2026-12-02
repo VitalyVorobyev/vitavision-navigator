@@ -27,3 +27,9 @@ test("PEP 440 specifiers", () => {
   expect(isStale("pypi", ">=0.2,<0.4", "0.5.0")).toBe(true);
   expect(isStale("pypi", "==0.3.*", "0.3.4")).toBe(false);
 });
+
+test("a pin ahead of the latest stable release is not stale", () => {
+  expect(isStale("crates", "=1.0.0-rc.1", "0.18.0")).toBe(false);
+  expect(isStale("pypi", "==1.0.0rc1", "0.18.0")).toBe(false);
+  expect(isStale("crates", "=0.17.0", "0.18.0")).toBe(true);
+});

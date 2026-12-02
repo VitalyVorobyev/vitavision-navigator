@@ -11,6 +11,12 @@ function full(v: string): string {
   return parts.join(".");
 }
 
+/** `1.0-rc.1` → `1.0.0-rc.1`: pads the release part, keeps the prerelease tag. */
+function fullWithPre(v: string): string {
+  const dash = v.indexOf("-");
+  return dash < 0 ? full(v) : `${full(v.slice(0, dash))}${v.slice(dash)}`;
+}
+
 /** Cargo: a bare `0.3` means `^0.3`; `=x` is exact; comma-separated comparators all apply. */
 export function cargoToNpm(req: string): string {
   return req
@@ -57,7 +63,10 @@ export function isStale(registry: Registry, requirement: string, latest: string 
   const range = registry === "crates" ? cargoToNpm(req) : registry === "pypi" ? pep440ToNpm(req) : req;
   if (!range) return false;
   try {
-    return !Bun.semver.satisfies(full(latest), range);
+    if (Bun.semver.satisfies(full(latest), range)) return false;
+    // Pinned ahead of the latest stable release (a prerelease such as =1.0.0-rc.1): not behind.
+    const floor = range.match(/\d+(\.\d+){0,2}(-[0-9A-Za-z.-]+)?/)?.[0];
+    return !floor || Bun.semver.order(fullWithPre(floor), full(latest)) <= 0;
   } catch {
     return false;
   }
