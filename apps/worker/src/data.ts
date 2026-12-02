@@ -11,6 +11,9 @@ const CACHE_SECONDS = 30;
 
 export const dataRoutes = new Hono<AppEnv>();
 
+/** The edge-cache key of a data-repo file; writers delete it so the next read is fresh. */
+export const dataCacheKey = (repo: string, path: string) => new Request(`https://navigator.cache/${repo}/${path}`);
+
 /** Lists a data-repo folder: `GET /api/data/briefs/daily/` → `{ entries: [...] }`. */
 dataRoutes.get("/list/*", async (c) => {
   const path = c.req.path.replace(/^\/api\/data\/list\//, "").replace(/\/$/, "");
@@ -26,7 +29,7 @@ dataRoutes.get("/file/*", async (c) => {
   if (!READABLE.test(path) || path.includes("..")) return c.json({ error: "not readable" }, 403);
 
   const cache = caches.default;
-  const key = new Request(`https://navigator.cache/${c.env.DATA_REPO}/${path}`);
+  const key = dataCacheKey(c.env.DATA_REPO, path);
   const hit = await cache.match(key);
   if (hit) return hit;
 

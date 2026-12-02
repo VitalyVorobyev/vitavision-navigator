@@ -9,6 +9,12 @@ export interface Env {
   ACCESS_TEAM_DOMAIN: string;
   /** The Access application's audience tag. */
   ACCESS_AUD: string;
+  /** Push subscriptions and what was last notified. */
+  PUSH: KVNamespace;
+  /** VAPID private key as a JWK (JSON string); the public key is derived from it. */
+  VAPID_PRIVATE_JWK?: string;
+  /** The owner's timezone for "today" (matches config/repos.yaml). */
+  TIMEZONE: string;
   /** Local development only: skip the Access check. */
   DEV_SKIP_ACCESS?: string;
 }

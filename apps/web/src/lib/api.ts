@@ -1,4 +1,12 @@
-import type { ReposConfig, Snapshot } from "@navigator/schema";
+import {
+  type FeedbackEvent,
+  type FeedbackInput,
+  itemStatuses,
+  parseFeedback,
+  paths,
+  type ReposConfig,
+  type Snapshot,
+} from "@navigator/schema";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 export class ApiError extends Error {
@@ -23,7 +31,8 @@ export class SignedOutError extends Error {
  * SignedOutError that the UI can explain.
  */
 export async function api(url: string, init?: RequestInit): Promise<Response> {
-  const res = await fetch(url, { ...init, redirect: "manual" });
+  // no-cache: always ask the Worker (which has its own short edge cache), so a write is seen at once.
+  const res = await fetch(url, { cache: "no-cache", ...init, redirect: "manual" });
   if (res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400)) throw new SignedOutError();
   if (!res.ok) {
     let message = `${res.status}`;
@@ -97,5 +106,36 @@ export function useRefresh() {
       for (const delay of [60_000, 150_000, 300_000])
         setTimeout(() => void client.invalidateQueries({ queryKey: ["data", "snapshots/latest.json"] }), delay);
     },
+  });
+}
+
+/** The feedback log and, per item, whether it is done, dismissed or snoozed. */
+export function useFeedback() {
+  const query = useDataText(paths.feedback);
+  const events = query.data ? parseFeedback(query.data) : [];
+  return { ...query, events, statuses: itemStatuses(events) };
+}
+
+/** Records one feedback event; the item disappears at once and comes back if the write fails. */
+export function useSendFeedback() {
+  const client = useQueryClient();
+  const key = ["text", paths.feedback];
+  return useMutation({
+    mutationFn: async (input: FeedbackInput) =>
+      (
+        await api("/api/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input) })
+      ).json() as Promise<{
+        ok: true;
+        event: FeedbackEvent;
+      }>,
+    onMutate: async (input) => {
+      await client.cancelQueries({ queryKey: key });
+      const previous = client.getQueryData<string | null>(key);
+      const line = JSON.stringify({ at: new Date().toISOString(), ...input });
+      client.setQueryData<string | null>(key, `${previous ?? ""}${line}\n`);
+      return { previous };
+    },
+    onError: (_error, _input, context) => client.setQueryData(key, context?.previous ?? null),
+    onSettled: () => client.invalidateQueries({ queryKey: key }),
   });
 }

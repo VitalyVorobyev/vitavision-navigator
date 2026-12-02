@@ -11,9 +11,11 @@
   },
   "dependencies": {
     "@navigator/schema": "workspace:*",
+    "@pushforge/builder": "2.0.5",
     "hono": "4.13.23",
     "jose": "6.2.19",
-    "yaml": "2.9.1"
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261129.1",
