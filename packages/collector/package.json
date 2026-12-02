@@ -1,0 +1,17 @@
+{
+  "name": "@navigator/collector",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "navigator-collect": "./src/cli.ts"
+  },
+  "scripts": {
+    "collect": "bun src/cli.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@navigator/schema": "workspace:*",
+    "yaml": "2.9.1"
+  }
+}
