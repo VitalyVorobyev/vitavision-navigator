@@ -7,10 +7,10 @@ A private navigator over your GitHub repos, plus Claude agents that run on a sch
 - **Weekly**: on Mondays, gaps, ideas and cross-repo synergies for each core repo.
 - **Do it**: approve a suggestion and an agent opens a PR for it.
 
-It is a phone-first PWA served by a Cloudflare Worker behind Cloudflare Access. The agents are Claude Code cloud routines.
+It is a phone-first PWA served by a Cloudflare Worker behind Cloudflare Access. A GitHub Actions workflow in the data repo collects repo health daily, and the agents are Claude Code cloud routines. Everything runs on free tiers plus your Claude subscription.
 
 ```
- Worker cron ─► collector ─► data repo: snapshots/latest.json
+ Data repo Action (daily) ─► collector ─► snapshots/latest.json
  Routine "daily" / "weekly" ─► briefs/*.json, roadmaps/*.md ─► push notification
  PWA ─► Worker /api (Access) ─► GitHub REST: read data, record feedback, create issues, queue tasks
  "Do it" ─► queue/tasks/<id>.json ─► routine "executor" ─► PR
@@ -23,11 +23,12 @@ The code is public. Your data (config, snapshots, briefs, feedback) lives in a s
 | Path | What |
 |---|---|
 | `apps/web` | React 19 + Vite PWA on [`@vitavision/ui`](https://github.com/VitalyVorobyev/lab-ui) |
-| `apps/worker` | Hono Worker: static assets, `/api`, cron collector |
+| `apps/worker` | Hono Worker: static assets and `/api` |
+| `packages/collector` | Builds the snapshot: repo health, registries, the ecosystem graph. Runs in the data repo's Action |
 | `packages/schema` | Zod schemas for every data-repo document; `json/` holds the generated JSON Schema the agents read |
 | `agents/` | The routines' prompts, under version control |
 | `tools/` | `seed-config.ts` (first `repos.yaml` from your activity) and `validate.ts` (agents run it before every commit) |
-| `config.example/` | Starting points for `repos.yaml` and `goals.md` |
+| `config.example/` | Starting points for `repos.yaml`, `goals.md` and the data repo's `collect.yml` workflow |
 
 ## Develop
 

@@ -1,0 +1,48 @@
+name: Collect
+on:
+  schedule:
+    # 04:00 UTC = 05:00 Berlin in winter, 06:00 in summer; before the daily brief either way.
+    - cron: "0 4 * * *"
+  # The app's Refresh button dispatches this.
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check out the navigator code
+        uses: actions/checkout@v5
+        with:
+          repository: VitalyVorobyev/vitavision-navigator
+          path: .navigator
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .navigator/package.json
+      - run: bun install --frozen-lockfile
+        working-directory: .navigator
+      - name: Collect
+        # The workflow's own token reads public repos and writes this one. Add a COLLECTOR_TOKEN secret
+        # (fine-grained, read-only) only if private repos should be collected too.
+        env:
+          GITHUB_TOKEN: ${{ secrets.COLLECTOR_TOKEN || github.token }}
+        run: bun .navigator/packages/collector/src/cli.ts --data .
+      - name: Validate
+        run: bun .navigator/tools/validate.ts .
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add snapshots
+          git diff --cached --quiet && exit 0
+          git commit -m "Snapshot $(date -u +%F)"
+          git pull --rebase --quiet
+          git push

@@ -1,52 +1,79 @@
 # Setup
 
-Five things only you can do, because they need your accounts. Each step says which phase needs it.
+Everything runs on free tiers: a Cloudflare Worker (free plan) behind Cloudflare Access (free up to 50 users), GitHub Actions in the data repo for the collector, and your Claude subscription for the agents.
 
-## 1. The data repo (phase 1)
+```
+ data repo: .github/workflows/collect.yml (daily, and on Refresh) ─► snapshots/latest.json
+ Worker (Cloudflare, behind Access) ─► reads/writes the data repo with one narrow token
+ Claude routines (phase 3) ─► briefs, roadmaps
+```
 
-Create a private repo, e.g. `vitavision-navigator-data`, and seed it:
+## 1. The data repo
+
+Create a **private** repo, e.g. `vitavision-navigator-data`, and seed it:
 
 ```bash
 bun tools/seed-config.ts <your-login> --out ../vitavision-navigator-data/config/repos.yaml
 cp config.example/goals.md ../vitavision-navigator-data/config/goals.md
 ```
 
-Then edit the tiers and goals. `DATA_REPO` in `apps/worker/wrangler.jsonc` must name this repo.
+Edit the tiers and goals, then copy `config.example/collect.yml` to `.github/workflows/collect.yml` in the data repo, changing the `repository:` line if your fork of the code lives elsewhere. The workflow needs no secrets: its built-in token reads your public repos and commits to the data repo. To collect **private** repos too, add a read-only fine-grained token as the secret `COLLECTOR_TOKEN`.
 
-## 2. A GitHub token for the Worker (phase 1)
+Run it once by hand: Actions → Collect → Run workflow.
 
-Create a fine-grained personal access token (Settings → Developer settings → Fine-grained tokens) with:
+## 2. A GitHub token for the Worker
 
-- **Repository access**: all repositories, or the tracked ones plus the data repo
-- **Contents**: read and write. The Worker writes only to the data repo, but GitHub scopes this permission per token, not per repo.
-- **Issues**: read and write (to create issues from suggestions)
-- **Pull requests**, **Actions**, **Metadata**: read
+Create a fine-grained personal access token (GitHub → Settings → Developer settings → Fine-grained tokens):
 
-Then:
+- **Repository access**: only the data repo
+- **Contents**: read and write (the app records feedback and edits there)
+- **Actions**: read and write (the Refresh button re-runs the collector)
+- **Metadata**: read (required by GitHub)
+- Expiration: up to a year; set a reminder.
+
+The "create issue" action (phase 4) will add a second token with **Issues: write** only.
+
+## 3. Deploy the Worker
 
 ```bash
 cd apps/worker
-bunx wrangler secret put GITHUB_TOKEN
+bunx wrangler login                    # once, opens the browser
+bunx wrangler secret put GITHUB_TOKEN  # paste the token from step 2
+bun run deploy                         # builds the app and deploys
 ```
 
-For local development, put it in `apps/worker/.dev.vars` (see `.dev.vars.example`).
+`DATA_REPO` in `wrangler.jsonc` must name your data repo. To serve it on your own domain, add a route or custom domain in the Cloudflare dashboard (Workers → vitavision-navigator → Settings → Domains & Routes). Otherwise it is at `vitavision-navigator.<account>.workers.dev`.
 
-## 3. Cloudflare Access (phase 2, before the first deploy)
+## 4. Cloudflare Access
 
-1. Deploy once: `bun run --cwd apps/worker deploy`.
-2. Zero Trust → Access → Applications → **Add a self-hosted application**:
-   - Hostname: your custom domain for the navigator, or the `*.workers.dev` hostname.
-   - Policy: **Allow**, include your own email only. Use GitHub or one-time PIN as the identity provider.
-   - Session duration: 1 month, so the installed phone app rarely asks you to log in.
-3. Copy the application's **AUD tag** and your team domain (`<team>.cloudflareaccess.com`) into `ACCESS_AUD` and `ACCESS_TEAM_DOMAIN` in `wrangler.jsonc`, then deploy again.
-4. Access → Service auth → **Create a service token** named `navigator-routines`. Add a policy to the application: **Service Auth**, include that token. The routines use the token to post notifications.
+Until this is done, the API answers every request with 401, so nothing is exposed.
 
-To check: `curl -I https://<your-host>/api/health` should redirect to the Access login.
+1. Cloudflare dashboard → Zero Trust → Access → Applications → **Add an application → Self-hosted**.
+   - Domain: the Worker's hostname from step 3.
+   - Policy: **Allow**, Include → Emails → your email. Identity provider: one-time PIN works out of the box. GitHub login is nicer and takes a few minutes to set up under Settings → Authentication.
+   - Session duration: **1 month**, so the installed phone app rarely asks you to sign in.
+2. Copy the application's **Application Audience (AUD) tag**, and your team domain (`<team>.cloudflareaccess.com`, under Settings → Custom Pages). Put them into `ACCESS_AUD` and `ACCESS_TEAM_DOMAIN` in `wrangler.jsonc` and deploy again.
+3. Workers → vitavision-navigator → Settings → Domains & Routes: disable the `workers.dev` route if you use a custom domain. Access only guards the hostname it is configured for.
 
-## 4. Claude routines (phase 3)
+Check: opening the URL in a private window should show the Access login, and `curl -s https://<host>/api/health` should not return `{"ok":true}`.
 
-Created with `/schedule` in Claude Code; this guide gains the exact prompts and settings in phase 3.
+## 5. Install on your phone
 
-## 5. Web Push keys (phase 3)
+Open the URL in Safari (iOS) or Chrome (Android), sign in, then Share → **Add to Home Screen**. It opens full-screen like an app and keeps the last data for offline reading.
 
-Generated with a script in phase 3.
+## 6. Claude routines and notifications (phase 3)
+
+The daily and weekly routines, their prompts and Web Push keys are added in phase 3.
+
+## Local development
+
+```bash
+bun run dev:data   # serves /api/data from ../vitavision-navigator-data, no token needed
+bun run dev        # http://localhost:5173
+```
+
+Collect into your local data checkout (needs a token in the environment):
+
+```bash
+GITHUB_TOKEN=$(gh auth token) bun packages/collector/src/cli.ts --data ../vitavision-navigator-data
+```
