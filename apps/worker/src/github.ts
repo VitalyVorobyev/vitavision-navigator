@@ -36,7 +36,7 @@ export class GitHub {
   constructor(
     private readonly token: string,
     // Wrapped: the Workers runtime rejects `fetch` called as a method of another object ("Illegal invocation").
-    private readonly fetcher: typeof fetch = (input, init) => fetch(input, init),
+    private readonly fetcher: (input: string, init?: RequestInit) => Promise<Response> = (input, init) => fetch(input, init),
   ) {}
 
   async request(path: string, init: RequestInit & { accept?: string } = {}): Promise<Response> {
