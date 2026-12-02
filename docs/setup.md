@@ -90,10 +90,10 @@ Then, in the installed app: Settings → Notifications → on, and **Send a test
 
 Two cloud routines (claude.ai/code/routines) do the thinking. Each one's saved prompt only says which file to follow, so the real instructions live in [`agents/`](../agents) under version control:
 
-| Routine | Schedule (UTC) | Follows | Model |
+| Routine | Schedule | Follows | Model |
 |---|---|---|---|
-| Navigator: daily brief | `30 5 * * *` (06:30 Berlin in winter, 07:30 in summer) | `agents/daily.md` | Sonnet |
-| Navigator: weekly ideas & gaps | `0 5 * * 1` (Mondays) | `agents/weekly.md` | Opus |
+| Navigator: daily brief | `CRON_TZ=Europe/Berlin 30 6 * * *` (06:30 local, all year) | `agents/daily.md` | Sonnet |
+| Navigator: weekly ideas & gaps | `CRON_TZ=Europe/Berlin 0 6 * * 1` (Mondays 06:00) | `agents/weekly.md` | Opus |
 
 Attach the data repo, this repo and the core repos as sources. The routines commit only to the data repo's `main`. When you change the core tier in `repos.yaml`, update the routines' repos to match.
 
