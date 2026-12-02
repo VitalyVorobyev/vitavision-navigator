@@ -10,9 +10,9 @@ const CI: Record<CiStatus, { tone: "normal" | "defect" | "info" | "neutral"; lab
 };
 
 /** `linked: false` inside another link (a repo card), where a nested anchor is invalid HTML. */
-export function CiStatusDot({ ci, linked = true }: { ci: RepoSnapshot["ci"]; linked?: boolean }) {
+export function CiStatusDot({ ci, linked = true, prefix = true }: { ci: RepoSnapshot["ci"]; linked?: boolean; prefix?: boolean }) {
   const { tone, label } = CI[ci.status];
-  const dot = <StatusDot tone={tone}>CI {label}</StatusDot>;
+  const dot = <StatusDot tone={tone}>{prefix ? `CI ${label}` : label}</StatusDot>;
   return linked && ci.url ? (
     <a href={ci.url} className="hover:underline" title={ci.workflow}>
       {dot}

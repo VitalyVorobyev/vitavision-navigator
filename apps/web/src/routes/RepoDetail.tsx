@@ -1,4 +1,4 @@
-import type { EcosystemEdge, PackageSnapshot, Snapshot } from "@navigator/schema";
+import type { EcosystemEdge, EcosystemNode, PackageSnapshot, Snapshot } from "@navigator/schema";
 import { Badge, ButtonLink, Callout, type Column, Empty, PageHeader, Panel, ReadoutStrip, Table } from "@vitavision/ui";
 import { ExternalLink } from "lucide-react";
 import { Link, useParams } from "react-router";
@@ -85,7 +85,7 @@ export function RepoDetail() {
       <ReadoutStrip
         className="mt-4"
         items={[
-          { label: "CI", value: <CiStatusDot ci={repo.ci} /> },
+          { label: "CI", value: <CiStatusDot ci={repo.ci} prefix={false} /> },
           { label: "release", value: <ReleaseText release={repo.release} />, ...(repo.release.url ? { href: repo.release.url } : {}) },
           { label: "stars", value: repo.stars },
           { label: "PRs", value: `${repo.pulls.open} open · ${repo.pulls.external} external`, href: `${repo.url}/pulls` },
@@ -101,8 +101,8 @@ export function RepoDetail() {
             <Table rows={repo.packages} rowKey={(p) => `${p.registry}:${p.name}`} columns={PACKAGE_COLUMNS} />
           </Panel>
         )}
-        <EdgeList title="Uses" edges={uses} side="to" />
-        <EdgeList title="Used by" edges={usedBy} side="from" />
+        <EdgeList title="Uses" edges={uses} />
+        <EdgeList title="Used by" edges={usedBy} />
       </div>
 
       <Panel title="Roadmap" className="mt-4">
@@ -116,51 +116,60 @@ export function RepoDetail() {
   );
 }
 
+/** One row per package on the other side, however many of this repo's packages share the link. */
 interface Linked {
-  edge: EcosystemEdge;
-  /** The package on the other side, and its repo. */
   other: string;
   repo: string;
+  requirements: string[];
+  kinds: string[];
+  stale: boolean;
   latest?: string | undefined;
 }
 
 function links(snapshot: Snapshot, fullName: string) {
   const nodes = new Map(snapshot.ecosystem.nodes.map((n) => [n.id, n]));
-  const uses: Linked[] = [];
-  const usedBy: Linked[] = [];
+  const uses = new Map<string, Linked>();
+  const usedBy = new Map<string, Linked>();
+  const add = (into: Map<string, Linked>, edge: EcosystemEdge, other: EcosystemNode, latest: string | undefined) => {
+    const row = into.get(other.id) ?? { other: other.name, repo: other.repo, requirements: [], kinds: [], stale: false, latest };
+    if (edge.requirement && !row.requirements.includes(edge.requirement)) row.requirements.push(edge.requirement);
+    if (!row.kinds.includes(edge.kind)) row.kinds.push(edge.kind);
+    row.stale ||= edge.stale;
+    into.set(other.id, row);
+  };
   for (const edge of snapshot.ecosystem.edges) {
     const from = nodes.get(edge.from);
     const to = nodes.get(edge.to);
     if (!from || !to) continue;
-    if (from.repo === fullName) uses.push({ edge, other: to.name, repo: to.repo, latest: to.version });
-    if (to.repo === fullName) usedBy.push({ edge, other: from.name, repo: from.repo, latest: to.version });
+    if (from.repo === fullName) add(uses, edge, to, to.version);
+    if (to.repo === fullName) add(usedBy, edge, from, to.version);
   }
-  const order = (a: Linked, b: Linked) => Number(b.edge.stale) - Number(a.edge.stale) || a.other.localeCompare(b.other);
-  return { uses: uses.sort(order), usedBy: usedBy.sort(order) };
+  const order = (a: Linked, b: Linked) => Number(b.stale) - Number(a.stale) || a.other.localeCompare(b.other);
+  return { uses: [...uses.values()].sort(order), usedBy: [...usedBy.values()].sort(order) };
 }
 
-function EdgeList({ title, edges, side }: { title: string; edges: Linked[]; side: "from" | "to" }) {
+function EdgeList({ title, edges }: { title: string; edges: Linked[] }) {
   if (edges.length === 0) return null;
   return (
     <Panel title={`${title} · ${edges.length}`}>
       <ul className="flex flex-col gap-1.5 text-sm">
-        {edges.map(({ edge, other, repo, latest }) => (
-          <li key={`${edge.from}->${edge.to}`} className="flex flex-wrap items-baseline justify-between gap-x-3">
+        {edges.map((l) => (
+          <li key={`${l.repo}:${l.other}`} className="flex flex-wrap items-baseline justify-between gap-x-3">
             <span className="min-w-0">
-              <span className="font-mono">{side === "to" ? other : `${other}`}</span>{" "}
-              <Link to={`/repos/${shortName(repo)}`} className="text-xs text-fg-subtle hover:text-signal">
-                {shortName(repo)}
+              <span className="font-mono">{l.other}</span>{" "}
+              <Link to={`/repos/${shortName(l.repo)}`} className="text-xs text-fg-subtle hover:text-signal">
+                {shortName(l.repo)}
               </Link>
             </span>
             <span className="font-mono text-xs">
-              {edge.stale ? (
-                <span className="text-warn" title={`latest is ${latest ?? "?"}`}>
-                  {edge.requirement} → {latest}
+              {l.stale ? (
+                <span className="text-warn" title={`latest is ${l.latest ?? "?"}`}>
+                  {l.requirements.join(", ")} → {l.latest}
                 </span>
               ) : (
-                <span className="text-fg-subtle">{edge.requirement || "path"}</span>
+                <span className="text-fg-subtle">{l.requirements.join(", ") || "path"}</span>
               )}
-              {edge.kind !== "normal" && <span className="ml-1 text-fg-subtle">({edge.kind})</span>}
+              {!l.kinds.includes("normal") && <span className="ml-1 text-fg-subtle">({l.kinds.join(", ")})</span>}
             </span>
           </li>
         ))}
