@@ -71,9 +71,31 @@ Check: opening the URL in a private window shows the Access login, and after sig
 
 Open the URL in Safari (iOS) or Chrome (Android), sign in, then Share → **Add to Home Screen**. It opens full-screen like an app and keeps the last data for offline reading.
 
-## 6. Claude routines and notifications (phase 3)
+## 6. Notifications
 
-The daily and weekly routines, their prompts and Web Push keys are added in phase 3.
+The Worker pushes each new brief once. A cron trigger (free plan) checks the data repo every quarter hour from 04:00 to 09:45 UTC, so the routines need no way through Access.
+
+```bash
+cd apps/worker
+bunx wrangler kv namespace create PUSH     # put the id into kv_namespaces in wrangler.jsonc
+bun -e 'const k = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
+  process.stdout.write(JSON.stringify(await crypto.subtle.exportKey("jwk", k.privateKey)))' \
+  | bunx wrangler secret put VAPID_PRIVATE_JWK
+bun run deploy
+```
+
+Then, in the installed app: Settings → Notifications → on, and **Send a test**. On iPhone this only works in the app added to the Home Screen.
+
+## 7. Claude routines
+
+Two cloud routines (claude.ai/code/routines) do the thinking. Each one's saved prompt only says which file to follow, so the real instructions live in [`agents/`](../agents) under version control:
+
+| Routine | Schedule (UTC) | Follows | Model |
+|---|---|---|---|
+| Navigator: daily brief | `30 5 * * *` (06:30 Berlin in winter, 07:30 in summer) | `agents/daily.md` | Sonnet |
+| Navigator: weekly ideas & gaps | `0 5 * * 1` (Mondays) | `agents/weekly.md` | Opus |
+
+Attach the data repo, this repo and the core repos as sources. The routines commit only to the data repo's `main`. When you change the core tier in `repos.yaml`, update the routines' repos to match.
 
 ## Local development
 
