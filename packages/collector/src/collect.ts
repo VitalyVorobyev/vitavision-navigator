@@ -337,15 +337,20 @@ interface Signal {
   conclusion: string | null;
   url: string | null;
   at: string | null;
-  /** Belongs to one of the branch's workflow runs (not a third-party check or a tag-triggered run). */
-  onBranch: boolean;
+  /**
+   * Counts towards the status: every third-party check, and Actions jobs of the branch's own workflow runs.
+   * Actions jobs from runs the branch listing doesn't have (a tag's release build on the same commit)
+   * are only listed when they fail.
+   */
+  counts: boolean;
 }
 
 /**
  * The default branch's CI from its head commit (see `ciHeadSha`): the check runs on it when known, so that
- * third-party checks count too, else its workflow runs. Docs and Pages workflows only count when nothing
- * else ran. A failure anywhere fails it; cancelled with nothing failed is "cancelled", not a failure.
- * Skipped and neutral checks are ignored.
+ * third-party checks count too, else its workflow runs. Actions jobs of runs outside the branch (a tag's
+ * release build) and docs or Pages workflows don't decide, unless nothing else ran; failures among them
+ * are still listed in `failing`. A failure fails it; cancelled with nothing failed is "cancelled", not a
+ * failure. Skipped and neutral checks are ignored.
  */
 export function ciStatus(allRuns: GhRun[], checkRuns?: GhCheckRun[] | null): Health["ci"] {
   const sha = ciHeadSha(allRuns);
@@ -368,7 +373,7 @@ export function ciStatus(allRuns: GhRun[], checkRuns?: GhCheckRun[] | null): Hea
       conclusion: check.conclusion,
       url: run?.html_url ?? check.html_url ?? check.details_url ?? null,
       at: check.completed_at ?? check.started_at ?? run?.updated_at ?? null,
-      onBranch: Boolean(run),
+      counts: Boolean(run) || check.app?.slug !== "github-actions",
     });
   }
   // Runs with no check runs (yet): queued ones, or all of them when the check runs are unknown.
@@ -381,24 +386,23 @@ export function ciStatus(allRuns: GhRun[], checkRuns?: GhCheckRun[] | null): Hea
         conclusion: run.conclusion,
         url: run.html_url,
         at: run.updated_at,
-        onBranch: true,
+        counts: true,
       });
 
-  if (signals.length === 0) return { status: "none" };
-  const notDocs = signals.filter((x) => rank(x.group) < 2);
-  const counted = notDocs.length ? notDocs : signals;
+  // Every failing check on the commit, docs ones included: a site that stopped deploying is worth knowing.
+  const failing = [...new Set(signals.filter((x) => FAILED.has(x.conclusion ?? "")).map((x) => x.name))].slice(0, MAX_FAILING);
+  const counting = signals.filter((x) => x.counts);
+  if (counting.length === 0) return { status: "none", ...(failing.length ? { failing } : {}) };
+  const notDocs = counting.filter((x) => rank(x.group) < 2);
+  const counted = notDocs.length ? notDocs : counting;
 
   const failed = counted.filter((x) => FAILED.has(x.conclusion ?? ""));
   const running = counted.find((x) => x.status !== "completed" || x.conclusion === "action_required");
   const cancelled = counted.find((x) => x.conclusion === "cancelled");
-  const passed = counted
-    .filter((x) => x.conclusion === "success")
-    .sort((a, b) => rank(a.group) - rank(b.group) || Number(b.onBranch) - Number(a.onBranch))[0];
+  const passed = counted.filter((x) => x.conclusion === "success").sort((a, b) => rank(a.group) - rank(b.group))[0];
   const status: CiStatus = failed.length ? "failure" : running ? "running" : cancelled || !passed ? "cancelled" : "success";
 
   const shown = failed[0] ?? running ?? cancelled ?? passed ?? counted[0]!;
-  // Every failing check on the commit, docs ones included: a site that stopped deploying is worth knowing.
-  const failing = [...new Set(signals.filter((x) => FAILED.has(x.conclusion ?? "")).map((x) => x.name))].slice(0, MAX_FAILING);
   return {
     status,
     workflow: shown.group,

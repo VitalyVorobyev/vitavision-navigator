@@ -70,6 +70,12 @@ describe("ciStatus", () => {
     expect(ci).toMatchObject({ status: "success", workflow: "CI", failing: ["Deploy Handbook to GitHub Pages / deploy"] });
   });
 
+  test("a tag's release job failing on the head commit is listed, not counted", () => {
+    // The release run was triggered by the tag, so the branch's run listing doesn't have its suite.
+    const ci = ciStatus([run("CI", "a", 1)], [check("test", 1), check("publish", 7, "failure")]);
+    expect(ci).toMatchObject({ status: "success", workflow: "CI", failing: ["publish"] });
+  });
+
   test("with only docs workflows, they decide", () => {
     expect(ciStatus([run("Docs", "a", 2, "failure")], [check("build", 2, "failure")]).status).toBe("failure");
   });
