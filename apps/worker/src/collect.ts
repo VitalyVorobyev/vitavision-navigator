@@ -10,12 +10,22 @@ import { GitHub } from "./github.ts";
 
 export const COLLECT_WORKFLOW = "collect.yml";
 
-/** A snapshot older than this is re-collected by the morning cron. */
-export const SNAPSHOT_MAX_AGE_MS = 20 * 3_600_000;
+const HOUR = 3_600_000;
+
+/**
+ * A snapshot is fresh when it was collected at or after this hour (UTC) on the current day, the start of
+ * the collect.yml schedule (03:17 UTC). An age limit would miss the common case: an evening snapshot is
+ * only ~11 h old at 04:00 UTC, yet misses everything merged overnight and in the morning.
+ */
+export const FRESH_AFTER_HOUR_UTC = 3;
+
+/** The newest cutoff at or before `now`: today at FRESH_AFTER_HOUR_UTC, or yesterday's before that hour. */
+export function freshnessCutoff(now: Date, hourUtc = FRESH_AFTER_HOUR_UTC): number {
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hourUtc);
+  return today <= now.getTime() ? today : today - 24 * HOUR;
+}
 /** After a dispatch, wait this long before trying again, even if the run failed and left the snapshot stale. */
 export const REDISPATCH_AFTER_MS = 60 * 60_000;
-
-const HOUR = 3_600_000;
 
 export const collectRunsUrl = (env: Pick<Env, "DATA_REPO">) => `https://github.com/${env.DATA_REPO}/actions/workflows/${COLLECT_WORKFLOW}`;
 
@@ -41,7 +51,7 @@ export interface FreshnessOutcome {
 }
 
 /**
- * Dispatches the collector when `snapshots/latest.json` is missing or older than `maxAgeMs`, unless a
+ * Dispatches the collector when `snapshots/latest.json` is missing or predates `freshnessCutoff(now)`, unless a
  * collect run is queued or in progress, or one started within the last hour (a failed run must not
  * be retried every quarter hour). Idempotent across cron ticks: once a run lands, the snapshot is fresh.
  */
@@ -49,13 +59,12 @@ export async function ensureFreshSnapshot(
   env: Pick<Env, "DATA_REPO" | "DATA_BRANCH" | "GITHUB_TOKEN">,
   now = new Date(),
   gh = new GitHub(env.GITHUB_TOKEN),
-  maxAgeMs = SNAPSHOT_MAX_AGE_MS,
 ): Promise<FreshnessOutcome> {
   const file = await gh.getFile(env.DATA_REPO, paths.snapshotLatest, env.DATA_BRANCH);
   const generatedAt = file ? Date.parse((JSON.parse(file.text) as { generatedAt?: string }).generatedAt ?? "") : NaN;
   const ageMs = Number.isNaN(generatedAt) ? null : now.getTime() - generatedAt;
   const ageHours = ageMs === null ? null : Math.round((ageMs / HOUR) * 10) / 10;
-  if (ageMs !== null && ageMs <= maxAgeMs) return { action: "fresh", ageHours };
+  if (!Number.isNaN(generatedAt) && generatedAt >= freshnessCutoff(now)) return { action: "fresh", ageHours };
 
   // Unfiltered and newest first: one call shows both an active run (queued, waiting, in progress) and a recent one.
   const listing = await gh.json<{ workflow_runs: WorkflowRun[] }>(

@@ -73,7 +73,7 @@ Open the URL in Safari (iOS) or Chrome (Android), sign in, then Share → **Add 
 
 ## 6. Notifications
 
-The Worker pushes each new brief once. A cron trigger (free plan) checks the data repo every quarter hour from 04:00 to 09:45 UTC, so the routines need no way through Access. The same cron is the fallback for the collector: when `snapshots/latest.json` is older than 20 h and no collect run is queued or running, it dispatches `collect.yml` (the token's **Actions: read and write** covers both), so the daily brief starts from a fresh snapshot even when GitHub's schedule trigger doesn't fire.
+The Worker pushes each new brief once. A cron trigger (free plan) checks the data repo every quarter hour from 04:00 to 09:45 UTC, so the routines need no way through Access. The same cron is the fallback for the collector: when `snapshots/latest.json` was collected before 03:00 UTC today and no collect run is queued or running, it dispatches `collect.yml` (the token's **Actions: read and write** covers both), so the daily brief starts from a fresh snapshot even when GitHub's schedule trigger doesn't fire.
 
 ```bash
 cd apps/worker

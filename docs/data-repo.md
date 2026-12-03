@@ -14,7 +14,7 @@ A private repo, e.g. `you/vitavision-navigator-data`. Every change is a commit, 
 | `queue/tasks/<id>.json` | Approved code work and its status | `QueueTask` | the app, executor routine |
 | `memory/agent-notes.md` | The agents' running memory | free-form | routines |
 
-Snapshots come from the `collect.yml` workflow: on its daily schedule, on the app's Refresh button, and from the Worker's morning cron, which dispatches it when `snapshots/latest.json` is older than 20 h and no collect run is active (GitHub's schedule trigger is best-effort and may not fire). The Worker itself never writes snapshots.
+Snapshots come from the `collect.yml` workflow: on its daily schedule, on the app's Refresh button, and from the Worker's morning cron, which dispatches it when `snapshots/latest.json` was collected before 03:00 UTC today and no collect run is active (GitHub's schedule trigger is best-effort and may not fire). The Worker itself never writes snapshots.
 
 Paths are defined once in `packages/schema/src/paths.ts`. Check the whole repo with:
 

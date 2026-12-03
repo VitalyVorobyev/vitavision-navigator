@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 
-import { ensureFreshSnapshot } from "../src/collect.ts";
+import { ensureFreshSnapshot, freshnessCutoff } from "../src/collect.ts";
 import { morningCron } from "../src/cron.ts";
 import type { Env } from "../src/env.ts";
 import { GitHub } from "../src/github.ts";
@@ -36,14 +36,28 @@ function fakeGitHub({ generatedAt, runs = [], workflow = true }: { generatedAt?:
 }
 
 describe("stale-snapshot fallback", () => {
-  test("a fresh snapshot needs nothing, not even the runs listing", async () => {
-    const { gh, calls, dispatched } = fakeGitHub({ generatedAt: "2026-12-02T17:24:30.381Z" });
-    expect(await ensureFreshSnapshot(env, NOW, gh)).toEqual({ action: "fresh", ageHours: 10.6 });
+  test("the cutoff is today 03:00 UTC, or yesterday's before that hour", () => {
+    expect(new Date(freshnessCutoff(NOW)).toISOString()).toBe("2026-12-03T03:00:00.000Z");
+    expect(new Date(freshnessCutoff(new Date("2026-12-03T02:00:00Z"))).toISOString()).toBe("2026-12-02T03:00:00.000Z");
+  });
+
+  test("a snapshot from this morning needs nothing, not even the runs listing", async () => {
+    const { gh, calls, dispatched } = fakeGitHub({ generatedAt: "2026-12-03T03:20:00Z" });
+    expect(await ensureFreshSnapshot(env, NOW, gh)).toEqual({ action: "fresh", ageHours: 0.7 });
     expect(dispatched()).toBe(0);
     expect(calls).toHaveLength(1);
   });
 
-  test("a snapshot older than 20 h dispatches collect.yml on the data branch", async () => {
+  test("last evening's snapshot (the 2026-12-03 case, 10.6 h old) is re-collected", async () => {
+    const { gh, dispatched } = fakeGitHub({
+      generatedAt: "2026-12-02T17:24:30.381Z",
+      runs: [{ status: "completed", created_at: "2026-12-02T17:24:17Z" }],
+    });
+    expect(await ensureFreshSnapshot(env, NOW, gh)).toEqual({ action: "dispatched", ageHours: 10.6 });
+    expect(dispatched()).toBe(1);
+  });
+
+  test("an older snapshot dispatches collect.yml on the data branch", async () => {
     const { gh, calls, dispatched } = fakeGitHub({
       generatedAt: "2026-12-02T07:00:00Z",
       runs: [{ status: "completed", created_at: "2026-12-02T06:58:00Z" }],
