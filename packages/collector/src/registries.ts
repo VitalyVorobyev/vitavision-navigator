@@ -2,6 +2,7 @@
 import type { PackageSnapshot, Registry } from "@navigator/schema";
 
 import { type Fetch, USER_AGENT, limiter } from "./http.ts";
+import { latestVersion } from "./versions.ts";
 
 export type Lookup = (registry: Registry, name: string) => Promise<PackageSnapshot | null>;
 
@@ -13,7 +14,8 @@ async function json<T>(fetcher: Fetch, url: string): Promise<T | null> {
 }
 
 /**
- * A lookup over the three registries. crates.io asks crawlers for at most one request per second,
+ * A lookup over the three registries. `version` is the latest stable release, or a newer prerelease
+ * when that is what was published last (see `latestVersion`), so an rc series counts. crates.io asks crawlers for at most one request per second,
  * so its calls go one at a time with a pause; npm and PyPI take a few in parallel.
  */
 export function registryLookup(fetcher: Fetch = fetch, cratesDelayMs = 1000): Lookup {
@@ -24,7 +26,14 @@ export function registryLookup(fetcher: Fetch = fetch, cratesDelayMs = 1000): Lo
     if (registry === "crates") {
       return crates(async () => {
         const body = await json<{
-          crate: { max_stable_version: string | null; max_version: string; downloads: number; recent_downloads: number | null };
+          crate: {
+            max_stable_version: string | null;
+            max_version: string;
+            newest_version?: string;
+            downloads: number;
+            recent_downloads: number | null;
+          };
+          versions?: { num: string; created_at: string; yanked: boolean }[];
         }>(fetcher, `https://crates.io/api/v1/crates/${encodeURIComponent(name)}`);
         await Bun.sleep(cratesDelayMs);
         if (!body) return null;
@@ -32,7 +41,12 @@ export function registryLookup(fetcher: Fetch = fetch, cratesDelayMs = 1000): Lo
         return {
           registry,
           name,
-          version: c.max_stable_version ?? c.max_version,
+          version:
+            latestVersion(
+              registry,
+              c.max_stable_version,
+              (body.versions ?? []).filter((v) => !v.yanked).map((v) => ({ version: v.num, at: v.created_at })),
+            ) ?? c.max_version,
           downloadsTotal: c.downloads,
           ...(c.recent_downloads === null ? {} : { downloadsRecent: c.recent_downloads }),
           url: `https://crates.io/crates/${name}`,
@@ -58,7 +72,10 @@ export function registryLookup(fetcher: Fetch = fetch, cratesDelayMs = 1000): Lo
     }
 
     return others(async () => {
-      const info = await json<{ info: { version: string } }>(fetcher, `https://pypi.org/pypi/${name}/json`);
+      const info = await json<{
+        info: { version: string };
+        releases?: Record<string, { upload_time_iso_8601: string; yanked?: boolean }[]>;
+      }>(fetcher, `https://pypi.org/pypi/${name}/json`);
       if (!info) return null;
       const stats = await json<{ data: { last_month: number } }>(fetcher, `https://pypistats.org/api/packages/${name}/recent`).catch(
         () => null,
@@ -66,10 +83,17 @@ export function registryLookup(fetcher: Fetch = fetch, cratesDelayMs = 1000): Lo
       return {
         registry,
         name,
-        version: info.info.version,
+        version: latestVersion(registry, info.info.version, pypiReleases(info.releases ?? {})) ?? info.info.version,
         ...(stats ? { downloadsRecent: stats.data.last_month } : {}),
         url: `https://pypi.org/project/${name}/`,
       };
     });
   };
+}
+
+/** PyPI's releases with files, not all of them yanked, each dated by its first upload. */
+function pypiReleases(releases: Record<string, { upload_time_iso_8601: string; yanked?: boolean }[]>) {
+  return Object.entries(releases)
+    .filter(([, files]) => files.length > 0 && files.some((f) => !f.yanked))
+    .map(([version, files]) => ({ version, at: files.map((f) => f.upload_time_iso_8601).sort()[0] ?? "" }));
 }
