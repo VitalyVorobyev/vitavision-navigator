@@ -18,7 +18,8 @@
   },
   // Push subscriptions and what was last notified. Create your own with `wrangler kv namespace create PUSH`.
   "kv_namespaces": [{ "binding": "PUSH", "id": "379ae838cc1b4d348142ce5f157de8d6" }],
-  // Every quarter hour 04:00–09:45 UTC: push today's brief (and Monday's report) once it lands.
+  // Every quarter hour 04:00–09:45 UTC: re-collect a snapshot older than 20 h (src/collect.ts), and push
+  // today's brief (and Monday's report) once it lands.
   "triggers": { "crons": ["*/15 4-9 * * *"] },
   // Secrets (wrangler secret put): GITHUB_TOKEN, VAPID_PRIVATE_JWK (`bunx @pushforge/builder vapid`), and for Cloudflare Access ACCESS_TEAM_DOMAIN
   // (<team>.cloudflareaccess.com) and ACCESS_AUD (the application's AUD tag). Until both are set the
