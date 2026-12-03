@@ -9,13 +9,21 @@ This session has these checkouts: the data repo (`vitavision-navigator-data`), t
 1. Read `$NAV/agents/rubric.md` and follow it throughout.
 2. `TODAY=$(TZ=Europe/Berlin date +%F)`. If `$DATA/briefs/daily/$TODAY.json` already exists, stop: today's brief is written.
 3. Make sure Bun is available for the validator: `bun --version || npm install -g bun`, then `cd $NAV && bun install --frozen-lockfile`.
+4. Check how old the snapshot is:
+
+   ```bash
+   SNAPSHOT_AT=$(bun -e 'console.log((await Bun.file(process.argv.at(-1)).json()).generatedAt)' "$DATA/snapshots/latest.json")
+   SNAPSHOT_AGE_H=$(bun -e 'console.log(Math.round((Date.now() - Date.parse(process.argv.at(-1))) / 3.6e6))' "$SNAPSHOT_AT")
+   ```
+
+   Note both values: shell variables may not survive from one command to the next. If `SNAPSHOT_AGE_H` is over 12, the snapshot predates this morning's collection. Say so in the `summary` ("Snapshot is 19 h old; items re-checked live."), and before ranking re-verify every candidate you might keep against the live state with `gh` (`gh pr view`, `gh run list`, `gh release list`, `gh issue view`): drop anything already done, merged, closed or released since the snapshot.
 
 ## Read
 
 From `$DATA`:
 - `config/goals.md`: weights, current focus, don't-suggest.
 - `config/repos.yaml`: which repos are core, active or archive. Spend your attention in that order. Ignore archive repos unless a contributor is waiting there.
-- `snapshots/latest.json`: per repo: CI, PRs and issues (external, awaiting owner), last release and commits since, packages and downloads, `attention` and `attentionReasons`. `ecosystem.edges` with `stale: true` are pins of an older version of the owner's own packages.
+- `snapshots/latest.json`: per repo: CI (`cancelled` means superseded or skipped, not red; `ci.failing` names the failing checks, third-party ones such as Cloudflare builds included), PRs and issues (external, awaiting owner), last release and commits since, packages and downloads, `attention` and `attentionReasons`. `ecosystem.edges` with `stale: true` are pins of an older version of the owner's own packages.
 - `feedback/events.jsonl`: apply it as the rubric says.
 - `memory/agent-notes.md`: what earlier runs learned.
 - The last 7 files in `briefs/daily/`, to keep ids stable and to notice what keeps coming back. Also the latest `briefs/weekly/` report and `roadmaps/*.md`, for planned work and the week's focus.
@@ -37,15 +45,15 @@ For live checks, use the GitHub REST API (`gh api repos/<owner>/<repo>/...` or `
 
 Score every candidate with the rubric, rank them, and keep the top 3–5. Put 2–6 one-liners worth knowing but not worth today in `alsoNoticed`.
 
-Write `$DATA/briefs/daily/$TODAY.json`, conforming to `$NAV/packages/schema/json/daily-brief.schema.json`:
+Write `$DATA/briefs/daily/$TODAY.json`, conforming to `$NAV/packages/schema/json/daily-brief.schema.json`. Take `generatedAt` from the clock right before you write the file: run `TZ=Europe/Berlin date -Iseconds` and use its output, and `snapshotAt` from `$SNAPSHOT_AT`. Never estimate or round the time: the validator rejects a `generatedAt` in the future or earlier than `snapshotAt`.
 
 ```json
 {
   "schemaVersion": 1,
   "kind": "daily",
   "date": "<TODAY>",
-  "generatedAt": "<now, ISO 8601 with offset>",
-  "snapshotAt": "<snapshots/latest.json generatedAt>",
+  "generatedAt": "<output of TZ=Europe/Berlin date -Iseconds>",
+  "snapshotAt": "<SNAPSHOT_AT: generatedAt of snapshots/latest.json, verbatim>",
   "summary": "One or two sentences: the shape of the day.",
   "items": [
     {
@@ -60,7 +68,7 @@ Write `$DATA/briefs/daily/$TODAY.json`, conforming to `$NAV/packages/schema/json
       "actions": [{ "type": "open", "label": "Open the run", "url": "https://github.com/…" }]
     }
   ],
-  "alsoNoticed": [{ "repo": "vision-lab", "note": "…" }]
+  "alsoNoticed": [{ "repo": "radsym", "note": "…" }]
 }
 ```
 
