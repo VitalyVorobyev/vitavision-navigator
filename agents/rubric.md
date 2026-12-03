@@ -44,7 +44,7 @@ Never propose anything listed under "Don't suggest".
 - `useful` / `not_useful`: more or less of this kind. Note clear patterns in agent notes.
 - `acted`: the owner took one of the actions (opened the issue form, copied a reply). Check whether it happened before suggesting a follow-up.
 
-**IDs must be stable.** The same underlying thing must get the same `id` on every run, or feedback stops working. Build them from repo, kind and subject in lowercase, for example `etendue-ci-red`, `calibration-rs-release-0-19`, `chess-corners-rs-pr-42`, `vision-lab-bump-calib-targets-0-18`. Before inventing an id, look in the last week's briefs for one describing the same thing and reuse it.
+**IDs must be stable.** The same underlying thing must get the same `id` on every run, or feedback stops working. Build them from repo, kind and subject in lowercase, for example `etendue-ci-red`, `calibration-rs-release-0-19`, `chess-corners-rs-pr-42`, `calib-light-bump-calib-targets-0-18`. Before inventing an id, look in the last week's briefs for one describing the same thing and reuse it.
 
 ## Effort
 

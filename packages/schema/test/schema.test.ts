@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { DailyBrief, QueueTask, ReposConfig, schemaForPath, paths } from "../src/index.ts";
+import { DailyBrief, QueueTask, ReposConfig, briefTimestampProblems, schemaForPath, paths } from "../src/index.ts";
 
 const item = {
   id: "calibration-rs-ci-red",
@@ -81,5 +81,26 @@ describe("schemaForPath", () => {
     expect(schemaForPath(paths.snapshotDated("2026-12-01"))).toBeDefined();
     expect(schemaForPath(paths.weekly("2026-W49"))).toBeDefined();
     expect(schemaForPath(paths.roadmap("ringgrid"))).toBeUndefined();
+  });
+});
+
+describe("briefTimestampProblems", () => {
+  const now = new Date("2026-12-03T05:33:00Z");
+
+  test("accepts the time of writing, with a few minutes of skew", () => {
+    expect(briefTimestampProblems({ generatedAt: "2026-12-03T06:33:00+01:00", snapshotAt: "2026-12-03T04:10:00Z" }, now)).toEqual([]);
+    expect(briefTimestampProblems({ generatedAt: "2026-12-03T05:40:00Z" }, now)).toEqual([]);
+  });
+
+  test("rejects a generatedAt in the future", () => {
+    // The 2026-12-03 brief: written at 05:33 UTC, stamped 07:30 Berlin (06:30 UTC).
+    const problems = briefTimestampProblems({ generatedAt: "2026-12-03T07:30:00+01:00" }, now);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("in the future");
+  });
+
+  test("rejects a generatedAt earlier than its snapshot", () => {
+    const problems = briefTimestampProblems({ generatedAt: "2026-12-03T04:00:00Z", snapshotAt: "2026-12-03T04:10:00Z" }, now);
+    expect(problems).toEqual(["generatedAt: 2026-12-03T04:00:00Z is earlier than snapshotAt 2026-12-03T04:10:00Z"]);
   });
 });

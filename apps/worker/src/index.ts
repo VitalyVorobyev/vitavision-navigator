@@ -1,9 +1,10 @@
 import { Hono } from "hono";
 
 import { requireAccess } from "./access.ts";
+import { collectRunsUrl, dispatchCollect } from "./collect.ts";
+import { morningCron } from "./cron.ts";
 import { dataRoutes } from "./data.ts";
 import { feedbackRoutes } from "./feedback.ts";
-import { checkForNewBriefs } from "./notify.ts";
 import { pushRoutes } from "./push.ts";
 import type { AppEnv, Env } from "./env.ts";
 import { GitHub, GitHubError } from "./github.ts";
@@ -20,13 +21,9 @@ app.route("/push", pushRoutes);
 
 /** Re-runs the collector: dispatches the data repo's `collect.yml` workflow. */
 app.post("/refresh", async (c) => {
-  const gh = new GitHub(c.env.GITHUB_TOKEN);
-  const res = await gh.request(`/repos/${c.env.DATA_REPO}/actions/workflows/collect.yml/dispatches`, {
-    method: "POST",
-    body: JSON.stringify({ ref: c.env.DATA_BRANCH }),
-  });
-  if (res.status === 404) return c.json({ error: "collect.yml not found in the data repo" }, 404);
-  return c.json({ ok: true, runsUrl: `https://github.com/${c.env.DATA_REPO}/actions/workflows/collect.yml` });
+  if (!(await dispatchCollect(new GitHub(c.env.GITHUB_TOKEN), c.env)))
+    return c.json({ error: "collect.yml not found in the data repo" }, 404);
+  return c.json({ ok: true, runsUrl: collectRunsUrl(c.env) });
 });
 
 app.onError((error, c) => {
@@ -38,7 +35,7 @@ app.onError((error, c) => {
 export default {
   fetch: app.fetch,
   scheduled(_controller, env, ctx) {
-    ctx.waitUntil(checkForNewBriefs(env).then((done) => done.length && console.log(`notified: ${done.join(", ")}`)));
+    ctx.waitUntil(morningCron(env));
   },
 } satisfies ExportedHandler<Env>;
 

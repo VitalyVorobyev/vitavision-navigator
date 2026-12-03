@@ -9,6 +9,14 @@ This session has these checkouts: the data repo (`vitavision-navigator-data`), t
 1. Read `$NAV/agents/rubric.md` and follow it throughout.
 2. `WEEK=$(TZ=Europe/Berlin date +%G-W%V)`. If `$DATA/briefs/weekly/$WEEK.json` already exists, stop.
 3. `bun --version || npm install -g bun`, then `cd $NAV && bun install --frozen-lockfile`.
+4. Check how old the snapshot is:
+
+   ```bash
+   SNAPSHOT_AT=$(bun -e 'console.log((await Bun.file(process.argv.at(-1)).json()).generatedAt)' "$DATA/snapshots/latest.json")
+   SNAPSHOT_AGE_H=$(bun -e 'console.log(Math.round((Date.now() - Date.parse(process.argv.at(-1))) / 3.6e6))' "$SNAPSHOT_AT")
+   ```
+
+   Note both values: shell variables may not survive from one command to the next. If `SNAPSHOT_AGE_H` is over 12, the snapshot predates this morning's collection. Say so in the `summary` ("Snapshot is 19 h old; focus items re-checked live."), and before choosing the focus items and release notes re-verify each one against the live state with `gh` (`gh pr view`, `gh run list`, `gh release list`, `gh issue view`): drop anything already done, merged, closed or released since the snapshot.
 
 ## Read
 
@@ -64,14 +72,14 @@ _Updated <date> by the weekly review._
 
 ## Write
 
-Write `$DATA/briefs/weekly/$WEEK.json`, conforming to `$NAV/packages/schema/json/weekly-report.schema.json`:
+Write `$DATA/briefs/weekly/$WEEK.json`, conforming to `$NAV/packages/schema/json/weekly-report.schema.json`. Take `generatedAt` from the clock right before you write the file: run `TZ=Europe/Berlin date -Iseconds` and use its output. Never estimate or round the time: the validator rejects a `generatedAt` in the future.
 
 ```json
 {
   "schemaVersion": 1,
   "kind": "weekly",
   "week": "<WEEK>",
-  "generatedAt": "<now, ISO 8601 with offset>",
+  "generatedAt": "<output of TZ=Europe/Berlin date -Iseconds>",
   "summary": "Two or three sentences: the state of the work and the one thing that matters most this week.",
   "focus": [ /* BriefItem, as in the daily brief */ ],
   "repos": [

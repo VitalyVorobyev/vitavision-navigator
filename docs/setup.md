@@ -3,7 +3,7 @@
 Everything runs on free tiers: a Cloudflare Worker (free plan) behind Cloudflare Access (free up to 50 users), GitHub Actions in the data repo for the collector, and your Claude subscription for the agents.
 
 ```
- data repo: .github/workflows/collect.yml (daily, and on Refresh) ─► snapshots/latest.json
+ data repo: .github/workflows/collect.yml (daily, on Refresh, and when the Worker finds it stale) ─► snapshots/latest.json
  Worker (Cloudflare, behind Access) ─► reads/writes the data repo with one narrow token
  Claude routines (phase 3) ─► briefs, roadmaps
 ```
@@ -73,7 +73,7 @@ Open the URL in Safari (iOS) or Chrome (Android), sign in, then Share → **Add 
 
 ## 6. Notifications
 
-The Worker pushes each new brief once. A cron trigger (free plan) checks the data repo every quarter hour from 04:00 to 09:45 UTC, so the routines need no way through Access.
+The Worker pushes each new brief once. A cron trigger (free plan) checks the data repo every quarter hour from 04:00 to 09:45 UTC, so the routines need no way through Access. The same cron is the fallback for the collector: when `snapshots/latest.json` was collected before 03:00 UTC today and no collect run is queued or running, it dispatches `collect.yml` (the token's **Actions: read and write** covers both), so the daily brief starts from a fresh snapshot even when GitHub's schedule trigger doesn't fire.
 
 ```bash
 cd apps/worker
@@ -90,12 +90,14 @@ Then, in the installed app: Settings → Notifications → on, and **Send a test
 
 Two cloud routines (claude.ai/code/routines) do the thinking. Each one's saved prompt only says which file to follow, so the real instructions live in [`agents/`](../agents) under version control:
 
-| Routine | Schedule | Follows | Model |
-|---|---|---|---|
-| Navigator: daily brief | `CRON_TZ=Europe/Berlin 30 6 * * *` (06:30 local, all year) | `agents/daily.md` | Sonnet |
-| Navigator: weekly ideas & gaps | `CRON_TZ=Europe/Berlin 0 6 * * 1` (Mondays 06:00) | `agents/weekly.md` | Opus |
+| Routine | ID | Schedule | Follows | Model |
+|---|---|---|---|---|
+| Navigator: daily brief | `trig_014Uk7LsuUCN7joicJuFzeTZ` | `CRON_TZ=Europe/Berlin 30 6 * * *` (06:30 local, all year) | `agents/daily.md` | Sonnet |
+| Navigator: weekly ideas & gaps | `trig_01DbD5bkegPhW1fMwEb6qSoK` | `CRON_TZ=Europe/Berlin 0 6 * * 1` (Mondays 06:00) | `agents/weekly.md` | Opus |
 
-Attach the data repo, this repo and the core repos as sources. The routines commit only to the data repo's `main`. When you change the core tier in `repos.yaml`, update the routines' repos to match.
+Attach the data repo, this repo and the core repos as sources. The routines commit only to the data repo's `main`.
+
+**When the core tier in `repos.yaml` changes**, update the sources of **both** routines to match: the data repo, this repo, and every `tier: core` repo. Routines don't read `repos.yaml` to pick their checkouts, so a new core repo without a source is reviewed from the snapshot only, and a demoted one keeps costing setup time. Edit them at claude.ai/code/routines, or ask Claude Code to update the routines by ID.
 
 ## Local development
 

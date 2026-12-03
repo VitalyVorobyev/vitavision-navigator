@@ -133,3 +133,21 @@ export const WeeklyReport = z.object({
   synergies: z.array(Synergy).default([]),
 });
 export type WeeklyReport = z.infer<typeof WeeklyReport>;
+
+/** Clock skew allowed between the writer's `date` and the checker's clock. */
+export const GENERATED_AT_SKEW_MS = 10 * 60_000;
+
+/**
+ * Checks that depend on the clock, so they are not part of the schema itself: a brief's `generatedAt`
+ * must be the real time it was written (taken from `date`, never made up), so it can be neither in
+ * the future nor earlier than the snapshot it was built from. Returns one message per problem.
+ */
+export function briefTimestampProblems(brief: { generatedAt: string; snapshotAt?: string | undefined }, now = new Date()): string[] {
+  const problems: string[] = [];
+  const generated = Date.parse(brief.generatedAt);
+  if (generated - now.getTime() > GENERATED_AT_SKEW_MS)
+    problems.push(`generatedAt: ${brief.generatedAt} is in the future (now ${now.toISOString()}); take it from \`date -Iseconds\``);
+  if (brief.snapshotAt && generated < Date.parse(brief.snapshotAt))
+    problems.push(`generatedAt: ${brief.generatedAt} is earlier than snapshotAt ${brief.snapshotAt}`);
+  return problems;
+}
