@@ -114,7 +114,7 @@ const routes = {
   ],
   "/repos/me/app/commits": [],
   "/repos/me/app/git/trees/": { sha: "tree-app", truncated: false, tree: [{ path: "Cargo.toml", type: "blob" }] },
-  "/repos/me/app/contents/Cargo.toml": `[package]\nname = "app"\nversion = "0.1.0"\npublish = false\n[dependencies]\nlib-core = "0.3"\n`,
+  "/repos/me/app/contents/Cargo.toml": `[package]\nname = "app"\nversion = "0.1.0"\n[dependencies]\nlib-core = "0.3"\n`,
 };
 
 const lookup: Lookup = (registry, name) =>
@@ -201,4 +201,32 @@ test("a failing compare call drops the count, not the repo", async () => {
   expect(lib?.release).toMatchObject({ tag: "v0.6.0-rc.1", prerelease: true });
   expect(lib?.release.commitsSince).toBeUndefined();
   expect(snapshot.errors.map((e) => e.repo)).toEqual(["gone"]);
+});
+
+test("stale counts skip dev-dependencies and publish = false crates, which stay in the graph", async () => {
+  const manifests = {
+    "Cargo.toml": `[workspace]\nmembers = ["crates/*"]\n`,
+    // Published, but only its tests use the old lib-core.
+    "crates/tool/Cargo.toml": `[package]\nname = "tool"\nversion = "0.2.0"\n[dev-dependencies]\nlib-core = "0.3"\n`,
+    // Never published: its pins reach nobody.
+    "crates/bench/Cargo.toml": `[package]\nname = "bench"\nversion = "0.1.0"\npublish = false\n[dependencies]\nlib-core = "0.3"\n`,
+  };
+  const { gh } = fakeGitHub({
+    ...routes,
+    "/repos/me/app/git/trees/": {
+      sha: "tree-app-2",
+      truncated: false,
+      tree: Object.keys(manifests).map((path) => ({ path, type: "blob" })),
+    },
+    ...Object.fromEntries(Object.entries(manifests).map(([path, text]) => [`/repos/me/app/contents/${path}`, text])),
+  });
+  const { snapshot } = await collect({ config, gh, lookup, now: NOW });
+  const app = snapshot.repos.find((r) => r.name === "app")!;
+  expect(app.attentionReasons.some((r) => r.includes("sibling package"))).toBe(false);
+  expect(
+    snapshot.ecosystem.edges
+      .filter((e) => e.stale)
+      .map((e) => `${e.from} ${e.kind}`)
+      .sort(),
+  ).toEqual(["crates:bench normal", "crates:tool dev"]);
 });

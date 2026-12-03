@@ -194,10 +194,15 @@ export async function collect({
 
   // 5. Assemble, with attention scores that count the distinct sibling packages each repo pins an old
   //    version of (one outdated dependency shared by five workspace crates is one thing to fix).
+  //    Dev-dependencies and `publish = false` crates (examples, benches, internal tools) stay in the
+  //    graph but don't count: nobody downstream gets the old version through them.
+  const unpublishedCrates = new Set<string>();
+  for (const manifests of manifestsByRepo.values())
+    for (const m of manifests) if (m.registry === "crates" && !m.publishable) unpublishedCrates.add(`${m.registry}:${m.name}`);
   const staleByRepo = new Map<string, Set<string>>();
   for (const e of edges.values()) {
     const repo = nodes.get(e.from)?.repo;
-    if (!e.stale || !repo) continue;
+    if (!e.stale || !repo || e.kind === "dev" || unpublishedCrates.has(e.from)) continue;
     const targets = staleByRepo.get(repo) ?? new Set<string>();
     targets.add(e.to);
     staleByRepo.set(repo, targets);
