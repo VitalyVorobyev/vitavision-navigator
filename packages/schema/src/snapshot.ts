@@ -2,7 +2,8 @@ import { z } from "zod";
 
 import { Registry, Tier, Timestamp, Url } from "./common.ts";
 
-export const CiStatus = z.enum(["success", "failure", "running", "none", "unknown"]);
+/** `cancelled`: the head's checks were cancelled (or all skipped) and none failed; not a failure. */
+export const CiStatus = z.enum(["success", "failure", "running", "cancelled", "none", "unknown"]);
 export type CiStatus = z.infer<typeof CiStatus>;
 
 export const PackageSnapshot = z.object({
@@ -37,6 +38,8 @@ export const RepoSnapshot = z.object({
     workflow: z.string().optional(),
     url: Url.optional(),
     at: Timestamp.optional(),
+    /** Failing checks on the head commit, `Workflow / job` for Actions, the check's name for third-party ones. */
+    failing: z.array(z.string()).optional(),
   }),
   pulls: z.object({
     open: z.number().int(),

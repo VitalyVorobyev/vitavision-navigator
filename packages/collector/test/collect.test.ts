@@ -44,7 +44,28 @@ const routes = {
   // lib: green CI, released, one crate published
   "/repos/me/lib/actions/runs": {
     workflow_runs: [
-      { head_sha: "x", name: "CI", status: "completed", conclusion: "success", html_url: "https://x", updated_at: "2026-12-01T00:00:00Z" },
+      {
+        head_sha: "x",
+        check_suite_id: 1,
+        name: "CI",
+        status: "completed",
+        conclusion: "success",
+        html_url: "https://x",
+        updated_at: "2026-12-01T00:00:00Z",
+      },
+    ],
+  },
+  "/repos/me/lib/commits/x/check-runs": {
+    check_runs: [
+      { name: "test", status: "completed", conclusion: "success", html_url: null, app: { slug: "github-actions" }, check_suite: { id: 1 } },
+      {
+        name: "Workers Builds: lib",
+        status: "completed",
+        conclusion: "success",
+        html_url: null,
+        app: { slug: "cf" },
+        check_suite: { id: 2 },
+      },
     ],
   },
   // A newer prerelease wins over the last stable release; drafts never count.
@@ -128,6 +149,7 @@ describe("collect", () => {
       { registry: "crates", name: "lib-core", version: "0.5.0", downloadsTotal: 1200, url: "https://crates.io/crates/lib-core" },
     ]);
     expect(lib.attentionReasons).toEqual(["12 commits since v0.6.0-rc.1"]);
+    expect(lib.ci).toEqual({ status: "success", workflow: "CI", url: "https://x", at: "2026-12-01T00:00:00Z" });
 
     expect(app.ci.status).toBe("failure");
     expect(app.pulls).toEqual({ open: 1, external: 1, bots: 0, oldestExternalDays: 7 });
@@ -141,6 +163,12 @@ describe("collect", () => {
 
     expect(snapshot.errors).toEqual([{ repo: "gone", error: "not visible to the collector's token (private, renamed or deleted?)" }]);
     expect(Object.keys(cache).sort()).toEqual(["me/app", "me/lib"]);
+  });
+
+  test("asks for the check runs of the CI head commit", async () => {
+    const { gh, calls } = fakeGitHub(routes);
+    await collect({ config, gh, lookup, now: NOW });
+    expect(calls).toContain("/repos/me/lib/commits/x/check-runs?per_page=100");
   });
 
   test("archive repos with nothing open cost no calls beyond the listing", async () => {

@@ -54,8 +54,8 @@ test("ciStatus looks at every workflow on the latest commit", () => {
   });
   expect(ciStatus([]).status).toBe("none");
   expect(
-    ciStatus([run("b", "CI", "completed", "success"), run("b", "Docs", "completed", "failure"), run("a", "CI", "completed", "failure")]),
-  ).toMatchObject({ status: "failure", workflow: "Docs" });
+    ciStatus([run("b", "CI", "completed", "success"), run("b", "Audit", "completed", "failure"), run("a", "CI", "completed", "failure")]),
+  ).toMatchObject({ status: "failure", workflow: "Audit" });
   expect(ciStatus([run("b", "CI", "in_progress", null), run("a", "CI", "completed", "failure")]).status).toBe("running");
   expect(ciStatus([run("b", "CI", "completed", "success"), run("a", "CI", "completed", "failure")]).status).toBe("success");
   const dependabot = { ...run("c", "npm_and_yarn in /frontend", "completed", "failure"), event: "dynamic" };

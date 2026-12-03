@@ -5,6 +5,7 @@ const CI: Record<CiStatus, { tone: "normal" | "defect" | "info" | "neutral"; lab
   success: { tone: "normal", label: "passing" },
   failure: { tone: "defect", label: "failing" },
   running: { tone: "info", label: "running" },
+  cancelled: { tone: "neutral", label: "cancelled" },
   none: { tone: "neutral", label: "no CI" },
   unknown: { tone: "neutral", label: "not checked" },
 };
@@ -14,7 +15,7 @@ export function CiStatusDot({ ci, linked = true, prefix = true }: { ci: RepoSnap
   const { tone, label } = CI[ci.status];
   const dot = <StatusDot tone={tone}>{prefix ? `CI ${label}` : label}</StatusDot>;
   return linked && ci.url ? (
-    <a href={ci.url} className="hover:underline" title={ci.workflow}>
+    <a href={ci.url} className="hover:underline" title={ci.failing?.join(", ") ?? ci.workflow}>
       {dot}
     </a>
   ) : (

@@ -34,6 +34,7 @@ interface GhUser {
 }
 interface GhRun {
   head_sha: string;
+  check_suite_id?: number;
   /** `dynamic` for GitHub-run jobs (Dependabot updates, Pages builds): not the repo's own CI. */
   event?: string;
   status: string;
@@ -41,6 +42,18 @@ interface GhRun {
   name: string;
   html_url: string;
   updated_at: string;
+}
+/** A check run: a job of an Actions workflow, or a third-party check such as Cloudflare's Workers Builds. */
+export interface GhCheckRun {
+  name: string;
+  status: string;
+  conclusion: string | null;
+  html_url: string | null;
+  details_url?: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  app: { slug: string } | null;
+  check_suite: { id: number } | null;
 }
 interface GhPull {
   user: GhUser | null;
@@ -253,6 +266,18 @@ async function repoHealth(gh: GitHubClient, repo: GhRepo, tier: Tier, owner: str
       : [],
   ]);
 
+  // Check runs of the CI head commit (the branch tip when no workflow ran), for third-party checks too.
+  // Optional: a token without the Checks permission falls back to the workflow runs.
+  const workflowRuns = runs?.workflow_runs ?? [];
+  const checkRuns = deep
+    ? await gh
+        .get<{ check_runs: GhCheckRun[] }>(
+          `/repos/${r}/commits/${encodeURIComponent(ciHeadSha(workflowRuns) ?? repo.default_branch)}/check-runs?per_page=100`,
+        )
+        .then((res) => (Array.isArray(res?.check_runs) ? res.check_runs : null))
+        .catch(() => null)
+    : null;
+
   const externalPulls = (pulls ?? []).filter((p) => isExternal(p.user));
   const oldest = externalPulls.reduce((min, p) => Math.min(min, Date.parse(p.created_at)), Infinity);
   const realIssues = (issues ?? []).filter((i) => !i.pull_request);
@@ -269,7 +294,7 @@ async function repoHealth(gh: GitHubClient, repo: GhRepo, tier: Tier, owner: str
   }
 
   return {
-    ci: deep ? ciStatus(runs?.workflow_runs ?? []) : { status: "unknown" },
+    ci: deep ? ciStatus(workflowRuns, checkRuns) : { status: "unknown" },
     pulls: {
       open: (pulls ?? []).length,
       external: externalPulls.length,
@@ -282,17 +307,100 @@ async function repoHealth(gh: GitHubClient, repo: GhRepo, tier: Tier, owner: str
   };
 }
 
-/** The default branch's CI: all workflow runs on its latest commit that has runs. */
-export function ciStatus(allRuns: GhRun[]): Health["ci"] {
+/** Workflow names that are the repo's CI proper, and ones that only publish docs; the rest rank between. */
+const PRIMARY_CI = /\b(ci|tests?|builds?|checks?)\b/i;
+const DOCS_CI = /\b(pages|docs?|book|handbook|site|mdbook)\b/i;
+const rank = (name: string) => (PRIMARY_CI.test(name) ? 0 : DOCS_CI.test(name) ? 2 : 1);
+
+const FAILED = new Set(["failure", "timed_out", "startup_failure"]);
+const MAX_FAILING = 10;
+
+/**
+ * The commit whose checks speak for the default branch: the latest one with a run of a CI-like workflow
+ * (`ci`, `test`, `build`), else the latest with any workflow run. Docs-only pushes often skip CI.
+ */
+export function ciHeadSha(allRuns: GhRun[]): string | undefined {
   const runs = allRuns.filter((run) => run.event !== "dynamic");
-  const head = runs[0];
-  if (!head) return { status: "none" };
-  const latest = runs.filter((run) => run.head_sha === head.head_sha);
-  const failed = latest.find((run) => ["failure", "timed_out", "startup_failure"].includes(run.conclusion ?? ""));
-  const running = latest.find((run) => run.status !== "completed");
-  const status: CiStatus = failed ? "failure" : running ? "running" : "success";
-  const shown = failed ?? running ?? head;
-  return { status, workflow: shown.name, url: shown.html_url, at: shown.updated_at };
+  return (runs.find((run) => rank(run.name) === 0) ?? runs[0])?.head_sha;
+}
+
+interface Signal {
+  name: string;
+  /** For ranking: the workflow's name for Actions jobs, the check's own name for third-party checks. */
+  group: string;
+  status: string;
+  conclusion: string | null;
+  url: string | null;
+  at: string | null;
+  /** Belongs to one of the branch's workflow runs (not a third-party check or a tag-triggered run). */
+  onBranch: boolean;
+}
+
+/**
+ * The default branch's CI from its head commit (see `ciHeadSha`): the check runs on it when known, so that
+ * third-party checks count too, else its workflow runs. Docs and Pages workflows only count when nothing
+ * else ran. A failure anywhere fails it; cancelled with nothing failed is "cancelled", not a failure.
+ * Skipped and neutral checks are ignored.
+ */
+export function ciStatus(allRuns: GhRun[], checkRuns?: GhCheckRun[] | null): Health["ci"] {
+  const sha = ciHeadSha(allRuns);
+  const runs = allRuns.filter((run) => run.event !== "dynamic" && run.head_sha === sha);
+  // Dependabot updates and Pages builds report check runs of their own on the same commit.
+  const dynamicSuites = new Set(allRuns.filter((run) => run.event === "dynamic").map((run) => run.check_suite_id));
+  const runBySuite = new Map(runs.map((run) => [run.check_suite_id, run]));
+
+  const signals: Signal[] = [];
+  const suitesWithChecks = new Set<number>();
+  for (const check of checkRuns ?? []) {
+    const suite = check.check_suite?.id;
+    if (suite !== undefined && dynamicSuites.has(suite)) continue;
+    if (suite !== undefined) suitesWithChecks.add(suite);
+    const run = suite === undefined ? undefined : runBySuite.get(suite);
+    signals.push({
+      name: run ? `${run.name} / ${check.name}` : check.name,
+      group: run?.name ?? check.name,
+      status: check.status,
+      conclusion: check.conclusion,
+      url: run?.html_url ?? check.html_url ?? check.details_url ?? null,
+      at: check.completed_at ?? check.started_at ?? run?.updated_at ?? null,
+      onBranch: Boolean(run),
+    });
+  }
+  // Runs with no check runs (yet): queued ones, or all of them when the check runs are unknown.
+  for (const run of runs)
+    if (run.check_suite_id === undefined || !suitesWithChecks.has(run.check_suite_id))
+      signals.push({
+        name: run.name,
+        group: run.name,
+        status: run.status,
+        conclusion: run.conclusion,
+        url: run.html_url,
+        at: run.updated_at,
+        onBranch: true,
+      });
+
+  if (signals.length === 0) return { status: "none" };
+  const notDocs = signals.filter((x) => rank(x.group) < 2);
+  const counted = notDocs.length ? notDocs : signals;
+
+  const failed = counted.filter((x) => FAILED.has(x.conclusion ?? ""));
+  const running = counted.find((x) => x.status !== "completed" || x.conclusion === "action_required");
+  const cancelled = counted.find((x) => x.conclusion === "cancelled");
+  const passed = counted
+    .filter((x) => x.conclusion === "success")
+    .sort((a, b) => rank(a.group) - rank(b.group) || Number(b.onBranch) - Number(a.onBranch))[0];
+  const status: CiStatus = failed.length ? "failure" : running ? "running" : cancelled || !passed ? "cancelled" : "success";
+
+  const shown = failed[0] ?? running ?? cancelled ?? passed ?? counted[0]!;
+  // Every failing check on the commit, docs ones included: a site that stopped deploying is worth knowing.
+  const failing = [...new Set(signals.filter((x) => FAILED.has(x.conclusion ?? "")).map((x) => x.name))].slice(0, MAX_FAILING);
+  return {
+    status,
+    workflow: shown.group,
+    ...(shown.url ? { url: shown.url } : {}),
+    ...(shown.at ? { at: shown.at } : {}),
+    ...(failing.length ? { failing } : {}),
+  };
 }
 
 async function latestRelease(gh: GitHubClient, repo: GhRepo): Promise<Health["release"]> {
