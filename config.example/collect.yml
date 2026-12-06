@@ -1,13 +1,20 @@
 name: Collect
 on:
   schedule:
-    # 04:00 UTC = 05:00 Berlin in winter, 06:00 in summer; before the daily brief either way.
-    - cron: "0 4 * * *"
+    # 03:17 UTC, before the 05:30 UTC daily brief. Off the hour: GitHub drops on-the-hour crons under load.
+    # The Worker's cron also dispatches this when latest.json is stale, in case the schedule is skipped.
+    - cron: "17 3 * * *"
+  # Re-collect when the tracked repos or tiers change.
+  push:
+    branches: [main]
+    paths: ["config/**"]
   # The app's Refresh button dispatches this.
   workflow_dispatch:
 
 permissions:
   contents: write
+  # The collector reads this repo's own workflow runs (CI status); without it the API answers 403.
+  actions: read
 
 concurrency:
   group: collect
