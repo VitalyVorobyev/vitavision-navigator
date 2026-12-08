@@ -5,6 +5,7 @@ import {
   parseFeedback,
   paths,
   type ReposConfig,
+  schemaForPath,
   type Snapshot,
 } from "@navigator/schema";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -48,18 +49,33 @@ export async function api(url: string, init?: RequestInit): Promise<Response> {
 
 const isMissing = (error: unknown) => error instanceof ApiError && error.status === 404;
 
+/**
+ * Runs a document through its schema when it has one, so Zod defaults fill in fields the writer left out
+ * (an issue action without `labels`, say). A document that doesn't match becomes a readable error.
+ */
+export function parseDataFile<T>(path: string, raw: unknown): T {
+  const schema = schemaForPath(path);
+  if (!schema) return raw as T;
+  const result = schema.safeParse(raw);
+  if (result.success) return result.data as T;
+  const issues = result.error.issues.slice(0, 3).map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`);
+  throw new Error(`${path} doesn’t match the schema (${issues.join("; ")})`);
+}
+
 /** A JSON (or YAML, served as JSON) document from the data repo; `null` when it does not exist yet. */
 export function useDataFile<T>(path: string | undefined) {
   return useQuery({
     queryKey: ["data", path],
     enabled: Boolean(path),
     queryFn: async () => {
+      let raw: unknown;
       try {
-        return (await (await api(`/api/data/file/${path}`)).json()) as T;
+        raw = await (await api(`/api/data/file/${path}`)).json();
       } catch (error) {
         if (isMissing(error)) return null;
         throw error;
       }
+      return parseDataFile<T>(path!, raw);
     },
   });
 }
