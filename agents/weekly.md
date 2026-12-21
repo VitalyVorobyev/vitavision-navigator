@@ -36,7 +36,7 @@ Read: the README, the docs folder or book, the manifests (Cargo.toml, package.js
 
 Then come up with 2–4 **ideas**: the next features, algorithms or demos with the best value for the effort. Ground them in the repo's own direction (roadmap, issues, recent commits). Where it helps, search the web briefly for new related work (papers, crates, tools) and cite it. "What's new in the field" is a valid reason for an idea, if you link the source.
 
-Respect the feedback: don't re-propose gaps or ideas whose ids were dismissed, unless something changed.
+Respect the feedback: don't re-propose gaps or ideas whose ids were dismissed or marked done, unless something changed. Before writing, record `done` for earlier focus items whose live state shows them resolved, as `daily.md` describes under "Record what got done".
 
 ## Across repos
 

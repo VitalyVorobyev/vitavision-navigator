@@ -33,6 +33,7 @@ Other tools:
 ```bash
 bun run --cwd packages/schema gen                         # regenerate packages/schema/json/*.schema.json
 bun tools/validate.ts ../vitavision-navigator-data [file…] # validate data-repo documents
+bun tools/feedback.ts --data ../vitavision-navigator-data --item <id> --type done --by session --source weekly/2026-W52 --url <evidence>  # record feedback from a session
 GITHUB_TOKEN=$(gh auth token) bun packages/collector/src/cli.ts --data ../vitavision-navigator-data
 bun tools/seed-config.ts <login> --out <path>/config/repos.yaml
 cd apps/worker && bun run deploy                          # builds apps/web, then wrangler deploy
@@ -60,6 +61,18 @@ Worker cron ─► re-dispatch collect.yml if the snapshot is stale; Web Push wh
 **`packages/collector`** builds the `Snapshot`: per-repo health (CI, PRs/issues, releases), registry lookups (crates.io, npm, PyPI), the ecosystem graph of the owner's own packages with stale pins, and attention scores. It runs in the data repo's GitHub Action (`config.example/collect.yml`), not here. The CLI validates before writing; committing is the caller's job.
 
 **`agents/`** holds the routines' real prompts, under version control. The saved routine prompts only point at these files. `rubric.md` defines value scoring (weighted by the data repo's `config/goals.md`), evidence standards and how feedback steers suggestions; `daily.md` and `weekly.md` read it first. If you change a schema the agents write, update the matching agent prompt's example JSON as well.
+
+## Planning sessions (acting on the briefs)
+
+The owner also uses sessions in this repo to turn the briefs into work across the ecosystem. That is the coordinator role, separate from changing this repo's code.
+
+- **Pull the data repo first**: `git -C ../vitavision-navigator-data pull --ff-only`. The routines push briefs and snapshots early in the morning (Berlin), so the local checkout is usually behind.
+- **Read `memory/agent-notes.md` first.** It is the decision log: owner decisions, what is in flight, and what not to re-raise. It outranks a brief.
+- **The briefs are large JSON** (a weekly is ~130 KB), so read them with `jq`. Weekly: `.summary`, `.focus[]` (`id`, `repo`, `why`, `effort`, `value.score`, `actions[]`, where `delegate` actions carry ready instructions and `issue` actions carry a drafted body), `.synergies[]` (`detail`), `.repos[].gaps`. Daily: `.items[]`, `.alsoNoticed[]`.
+- **Verify live before acting.** Use `gh` (releases, open PRs and issues, the cited files), because a brief can be hours stale. The target repos usually aren't checked out locally, so read files with `gh api repos/<owner>/<repo>/contents/<path> -H "Accept: application/vnd.github.raw"`.
+- **The loop:** pick today's items → file issues ready for a session in the target repos, or comment a plan on an existing issue. Each one is self-contained: why, files, done-when, verify commands, owner-only steps. Then append a `YYYY-MM-DD (owner session, …)` entry to `memory/agent-notes.md` listing the issue numbers and decisions. For each brief item that is finished, record it with `bun tools/feedback.ts --data ../vitavision-navigator-data --item <id> --type done --by session --source <daily/… or weekly/…> --url <evidence>`, so the routines stop suggesting it. Run `bun tools/validate.ts`, commit `notes: …` and push to the data repo's main. The owner runs the implementation sessions and reports back, and the planning session checks the PRs or releases with `gh` and updates the notes.
+- **Merging and releasing:** the planning session merges green PRs that match their issue and tags releases itself, following each repo's own release procedure (owner decisions of 2026-12-08 and 2026-12-11). Before working in a repo, check whether the owner has a live session there (open PRs, branches pushed today) and ask; if so, hand the work over as an issue.
+- **Owner-only:** acceptance runs on private data (e.g. calibration-rs `calib-bench accept`, R1/T1), deutsch-textbook releases, and deploying the navigator Worker. The owner prefers small PRs.
 
 ## Conventions
 

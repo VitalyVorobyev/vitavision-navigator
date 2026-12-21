@@ -10,7 +10,7 @@ A private repo, e.g. `you/vitavision-navigator-data`. Every change is a commit, 
 | `briefs/daily/YYYY-MM-DD.json` | Today brief | `DailyBrief` | daily routine |
 | `briefs/weekly/YYYY-Www.json` | Ideas & gaps | `WeeklyReport` | weekly routine |
 | `roadmaps/<repo>.md` | Living roadmap. Agents never edit `## Owner notes` | free-form | weekly routine, you |
-| `feedback/events.jsonl` | One `FeedbackEvent` per line | `FeedbackEvent` | the app |
+| `feedback/events.jsonl` | One `FeedbackEvent` per line | `FeedbackEvent` | the app (taps), planning sessions and the routines (`tools/feedback.ts`) |
 | `queue/tasks/<id>.json` | Approved code work and its status | `QueueTask` | the app, executor routine |
 | `memory/agent-notes.md` | The agents' running memory | free-form | routines |
 

@@ -41,6 +41,16 @@ Collect around 10–15 candidates:
 
 For live checks, use the GitHub REST API (`gh api repos/<owner>/<repo>/...` or `curl` against api.github.com; GraphQL is not available) and the local checkouts. Don't spend more than a few minutes on any one candidate.
 
+## Record what got done
+
+Before ranking, go through the item ids of the last 7 daily briefs and the latest weekly focus that have no `done`, `dismiss` or open `snooze` in the feedback log. For each one whose live state shows it resolved (the PR merged, the release on the registry, the issue closed, CI green), record it, with the source being the brief it last appeared in:
+
+```bash
+cd $NAV && bun tools/feedback.ts --data $DATA --item <id> --type done --by agent --source daily/<date> --repo <owner/repo> --url <evidence URL>
+```
+
+The owner finishes most work in Claude sessions, not in the app, so this is how `done` reaches the log. Only record it when the evidence is unambiguous; a partly done item stays open. The tool appends to `feedback/events.jsonl`, which you commit with the brief.
+
 ## Choose and write
 
 Score every candidate with the rubric, rank them, and keep the top 3–5. Put 2–6 one-liners worth knowing but not worth today in `alsoNoticed`.
@@ -78,6 +88,6 @@ Write `$DATA/briefs/daily/$TODAY.json`, conforming to `$NAV/packages/schema/json
 
 1. `cd $NAV && bun tools/validate.ts $DATA briefs/daily/$TODAY.json`. Fix every problem it reports and run it again until it passes. Never commit an invalid brief.
 2. Append one line under `## Log` in `$DATA/memory/agent-notes.md`: the date, the item ids, and anything the next run should know. Only when a pattern is clear, add or update a line under `## Standing observations`. Keep the file under ~200 lines by summarising the oldest log entries.
-3. Commit both files to the data repo's `main` with the message `brief: daily $TODAY`, then push. If the push is rejected because `main` moved, pull with rebase and push again.
+3. Commit both files (and `feedback/events.jsonl` if you recorded anything) to the data repo's `main` with the message `brief: daily $TODAY`, then push. If the push is rejected because `main` moved, pull with rebase and push again. A rebase conflict in `feedback/events.jsonl` means the app appended too: keep both sides' lines.
 
 Write nothing to any other repo. This routine only advises.
