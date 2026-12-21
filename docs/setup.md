@@ -5,7 +5,7 @@ Everything runs on free tiers: a Cloudflare Worker (free plan) behind Cloudflare
 ```
  data repo: .github/workflows/collect.yml (daily, on Refresh, and when the Worker finds it stale) ─► snapshots/latest.json
  Worker (Cloudflare, behind Access) ─► reads/writes the data repo with one narrow token
- Claude routines (phase 3) ─► briefs, roadmaps
+ Claude routines (daily, weekly) ─► briefs, roadmaps
 ```
 
 ## 1. The data repo
@@ -31,7 +31,7 @@ Create a fine-grained personal access token (GitHub → Settings → Developer s
 - **Metadata**: read (required by GitHub)
 - Expiration: up to a year; set a reminder.
 
-The "create issue" action (phase 4) will add a second token with **Issues: write** only.
+No other token is needed. The "File issue" action opens GitHub's new-issue form, prefilled with the drafted title and body, in your own browser session, so the Worker never writes to the target repos. "Delegate" actions are shown but disabled: the executor that would act on them (the "Do it" queue) is not built yet, so planning sessions carry out delegate instructions by hand.
 
 ## 3. Deploy the Worker
 
