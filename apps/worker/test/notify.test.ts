@@ -87,7 +87,8 @@ describe("notifier", () => {
   const monday = new Date("2026-12-07T06:00:00Z");
   const subscription = { endpoint: "https://push.example/abc", keys: { p256dh: "", auth: "" } };
 
-  test("pushes today's brief once, and nothing before it lands", async () => {
+  /** An env with one real push subscription (a real subscription needs real browser keys). */
+  async function envWithSubscriber(): Promise<Env> {
     const PUSH = fakeKv();
     const env = {
       DATA_REPO: "o/r",
@@ -97,7 +98,6 @@ describe("notifier", () => {
       PUSH,
       VAPID_PRIVATE_JWK: await vapidJwk(),
     } as unknown as Env;
-    // A real subscription needs real browser keys; generate a matching ECDH pair.
     const ua = (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"])) as CryptoKeyPair;
     const raw = new Uint8Array((await crypto.subtle.exportKey("raw", ua.publicKey)) as ArrayBuffer);
     const url64 = (b: Uint8Array) =>
@@ -107,6 +107,11 @@ describe("notifier", () => {
         .replace(/=+$/, "");
     subscription.keys = { p256dh: url64(raw), auth: url64(crypto.getRandomValues(new Uint8Array(16))) };
     await PUSH.put("sub:1", JSON.stringify(subscription));
+    return env;
+  }
+
+  test("pushes today's brief once, and nothing before it lands", async () => {
+    const env = await envWithSubscriber();
 
     expect(await checkForNewBriefs(env, monday)).toEqual([]);
     expect(calls.some((c) => c.url.startsWith("https://push.example"))).toBe(false);
@@ -118,6 +123,33 @@ describe("notifier", () => {
     calls = [];
     expect(await checkForNewBriefs(env, monday)).toEqual([]);
     expect(calls.filter((c) => c.url === subscription.endpoint)).toHaveLength(0);
+  });
+
+  test("on the window's last tick, a missing brief is pushed as an alert, once", async () => {
+    const env = await envWithSubscriber();
+    const lastTick = new Date("2026-12-07T09:45:00Z"); // a Monday
+    const pushes = () => calls.filter((c) => c.url === subscription.endpoint).length;
+
+    expect(await checkForNewBriefs(env, new Date("2026-12-07T09:30:00Z"))).toEqual([]);
+    expect(pushes()).toBe(0);
+
+    expect(await checkForNewBriefs(env, lastTick)).toEqual(["missing daily 2026-12-07", "missing weekly 2026-W50"]);
+    expect(pushes()).toBe(2);
+
+    calls = [];
+    expect(await checkForNewBriefs(env, lastTick)).toEqual([]);
+    expect(pushes()).toBe(0);
+
+    // A brief that lands late is still pushed as usual.
+    files["briefs/daily/2026-12-07.json"] = JSON.stringify(brief);
+    expect(await checkForNewBriefs(env, lastTick)).toEqual(["daily 2026-12-07"]);
+  });
+
+  test("no weekly alert after Monday, and none when the brief landed", async () => {
+    const env = await envWithSubscriber();
+    files["briefs/daily/2026-12-08.json"] = JSON.stringify({ ...brief, date: "2026-12-08" });
+    // Tuesday: the daily is there, the weekly is still looked for but only alerted on Monday.
+    expect(await checkForNewBriefs(env, new Date("2026-12-08T09:45:00Z"))).toEqual(["daily 2026-12-08"]);
   });
 
   test("the public key is the uncompressed point of the private JWK", async () => {
