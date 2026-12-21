@@ -36,7 +36,7 @@ Never propose anything listed under "Don't suggest".
 
 ## Feedback
 
-`feedback/events.jsonl` has one JSON line per tap. Each line has `at`, `itemId`, `source`, `repo`, `type`, and an optional `until` and `note`. Apply them as follows:
+`feedback/events.jsonl` has one JSON line per event. Each line has `at`, `itemId`, `source` (the brief the item came from), `type`, and optionally `repo`, `until`, `action`, `url`, `note` and `by`. `by` says who recorded it: `app` (a tap in the PWA; events without `by` are taps too), `session` (a planning session that finished the work) or `agent` (a routine that found it resolved live, with `url` as the evidence). They all count the same. Apply them as follows:
 
 - `done`: don't suggest it again. If the live state shows it isn't actually done (the CI is still red), you may suggest it once more, saying so.
 - `dismiss`: don't suggest the same thing for 30 days unless something material changed, and if so say what. Several dismissals of one kind of item (say, dependency bumps) mean: stop suggesting that kind. Record the pattern in `memory/agent-notes.md`.

@@ -1,9 +1,9 @@
-import { type Gap, type Idea, paths, type RepoReview, type WeeklyReport } from "@navigator/schema";
+import { type Gap, type Idea, paths, type RepoReview, type Synergy, type WeeklyReport } from "@navigator/schema";
 import { Badge, Disclosure, Empty, PageHeader, Panel, Select } from "@vitavision/ui";
 import { useState } from "react";
 import { Link } from "react-router";
 
-import { ActionButtons, BriefCard, FeedbackBar, ValueStrip } from "../components/BriefCard.tsx";
+import { ActionButtons, BriefCard, FeedbackBar, useActed, ValueStrip } from "../components/BriefCard.tsx";
 import { useDataDir, useDataFile, useFeedback, useReposConfig } from "../lib/api.ts";
 import { timeAgo } from "../lib/format.ts";
 import { shortName } from "../lib/graph.ts";
@@ -12,6 +12,7 @@ import { QueryState } from "./_states.tsx";
 const SEVERITY_TONE = { high: "defect", medium: "warning", low: "neutral" } as const;
 
 function GapRow({ gap, repo, source, owner }: { gap: Gap; repo: string; source: string; owner: string }) {
+  const acted = useActed(gap.id, source, repo);
   return (
     <li className="flex flex-col gap-2 border-t border-line pt-3 first:border-0 first:pt-0">
       <div className="flex items-start gap-2">
@@ -19,13 +20,14 @@ function GapRow({ gap, repo, source, owner }: { gap: Gap; repo: string; source: 
         <span className="font-medium">{gap.title}</span>
       </div>
       <p className="text-sm text-fg-muted">{gap.detail}</p>
-      <ActionButtons actions={gap.actions} owner={owner} />
+      <ActionButtons actions={gap.actions} owner={owner} onActed={acted} />
       <FeedbackBar item={{ id: gap.id, repo, title: gap.title }} source={source} />
     </li>
   );
 }
 
 function IdeaRow({ idea, repo, source, owner }: { idea: Idea; repo: string; source: string; owner: string }) {
+  const acted = useActed(idea.id, source, repo);
   return (
     <li className="flex flex-col gap-2 border-t border-line pt-3 first:border-0 first:pt-0">
       <div className="flex items-start justify-between gap-2">
@@ -36,8 +38,21 @@ function IdeaRow({ idea, repo, source, owner }: { idea: Idea; repo: string; sour
       </div>
       <p className="text-sm text-fg-muted">{idea.detail}</p>
       <ValueStrip value={idea.value} />
-      <ActionButtons actions={idea.actions} owner={owner} />
+      <ActionButtons actions={idea.actions} owner={owner} onActed={acted} />
       <FeedbackBar item={{ id: idea.id, repo, title: idea.title }} source={source} />
+    </li>
+  );
+}
+
+function SynergyRow({ synergy, source, owner }: { synergy: Synergy; source: string; owner: string }) {
+  const acted = useActed(synergy.id, source);
+  return (
+    <li className="flex flex-col gap-2 border-t border-line pt-3 first:border-0 first:pt-0">
+      <span className="font-medium">{synergy.title}</span>
+      <span className="font-mono text-xs text-fg-muted">{synergy.repos.map(shortName).join(" · ")}</span>
+      <p className="text-sm text-fg-muted">{synergy.detail}</p>
+      <ActionButtons actions={synergy.actions} owner={owner} onActed={acted} />
+      <FeedbackBar item={{ id: synergy.id, title: synergy.title }} source={source} />
     </li>
   );
 }
@@ -140,13 +155,7 @@ export function Weekly() {
                 {data.synergies
                   .filter((s) => isOpen(s.id))
                   .map((s) => (
-                    <li key={s.id} className="flex flex-col gap-2 border-t border-line pt-3 first:border-0 first:pt-0">
-                      <span className="font-medium">{s.title}</span>
-                      <span className="font-mono text-xs text-fg-muted">{s.repos.map(shortName).join(" · ")}</span>
-                      <p className="text-sm text-fg-muted">{s.detail}</p>
-                      <ActionButtons actions={s.actions} owner={owner} />
-                      <FeedbackBar item={{ id: s.id, title: s.title }} source={source} />
-                    </li>
+                    <SynergyRow key={s.id} synergy={s} source={source} owner={owner} />
                   ))}
               </ul>
             </Panel>

@@ -1,4 +1,4 @@
-import { type FeedbackEvent, FeedbackInput, paths } from "@navigator/schema";
+import { appendFeedback, type FeedbackEvent, FeedbackInput, paths } from "@navigator/schema";
 import { Hono } from "hono";
 
 import { dataCacheKey } from "./data.ts";
@@ -14,13 +14,12 @@ export const feedbackRoutes = new Hono<AppEnv>();
 feedbackRoutes.post("/", async (c) => {
   const parsed = FeedbackInput.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: "invalid feedback", issues: parsed.error.issues }, 400);
-  const event: FeedbackEvent = { at: new Date().toISOString(), ...parsed.data };
+  const event: FeedbackEvent = { at: new Date().toISOString(), ...parsed.data, by: "app" };
 
   const gh = new GitHub(c.env.GITHUB_TOKEN);
-  await gh.updateFile(c.env.DATA_REPO, paths.feedback, c.env.DATA_BRANCH, `feedback: ${event.type} ${event.itemId}`, (current) => {
-    const base = current ?? "";
-    return `${base}${base && !base.endsWith("\n") ? "\n" : ""}${JSON.stringify(event)}\n`;
-  });
+  await gh.updateFile(c.env.DATA_REPO, paths.feedback, c.env.DATA_BRANCH, `feedback: ${event.type} ${event.itemId}`, (current) =>
+    appendFeedback(current, event),
+  );
   await caches.default.delete(dataCacheKey(c.env.DATA_REPO, paths.feedback));
   return c.json({ ok: true, event });
 });

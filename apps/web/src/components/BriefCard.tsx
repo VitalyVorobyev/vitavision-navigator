@@ -150,9 +150,14 @@ export function FeedbackBar({ item, source }: { item: { id: string; repo?: strin
   );
 }
 
-export function BriefCard({ item, source, owner }: { item: BriefItem; source: string; owner: string }) {
+/** Records an `acted` event when one of an item's actions is taken, so the routines can check it happened. */
+export function useActed(itemId: string, source: string, repo?: string) {
   const send = useSendFeedback();
-  const acted = (action: Action) => send.mutate({ itemId: item.id, source, repo: item.repo, type: "acted", action: action.type });
+  return (action: Action) => send.mutate({ itemId, source, repo, type: "acted", action: action.type });
+}
+
+export function BriefCard({ item, source, owner }: { item: BriefItem; source: string; owner: string }) {
+  const acted = useActed(item.id, source, item.repo);
   return (
     <article className="flex flex-col gap-3 rounded-panel border border-line bg-surface p-4">
       <header className="flex flex-col gap-1.5">

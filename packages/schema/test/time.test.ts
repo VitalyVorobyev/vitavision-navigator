@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { isoWeek, isoWeekday, itemStatuses, localDate, parseFeedback } from "../src/index.ts";
+import { appendFeedback, type FeedbackEvent, isoWeek, isoWeekday, itemStatuses, localDate, parseFeedback } from "../src/index.ts";
 
 describe("time", () => {
   test("ISO weeks across year boundaries", () => {
@@ -41,5 +41,17 @@ describe("feedback", () => {
     expect(s.get("b")).toEqual({ state: "open" });
     expect(s.get("c")).toBeUndefined();
     expect(s.get("d")).toEqual({ state: "done", at: "2026-12-02T08:00:00Z" });
+  });
+
+  test("appendFeedback keeps one event per line, and session/agent events count like taps", () => {
+    const e: FeedbackEvent = { at: "2026-12-21T17:00:00Z", itemId: "x", source: "weekly/2026-W52", type: "done", by: "session" };
+    expect(appendFeedback(null, e)).toBe(`${JSON.stringify(e)}\n`);
+    expect(appendFeedback("", e)).toBe(`${JSON.stringify(e)}\n`);
+    expect(appendFeedback("{}", e)).toBe(`{}\n${JSON.stringify(e)}\n`);
+    expect(appendFeedback("{}\n", e)).toBe(`{}\n${JSON.stringify(e)}\n`);
+    const events = parseFeedback(appendFeedback(null, e));
+    expect(events).toEqual([e]);
+    expect(itemStatuses(events, now).get("x")).toEqual({ state: "done", at: e.at });
+    expect(parseFeedback(appendFeedback(null, { ...e, by: "robot" } as unknown as FeedbackEvent))).toEqual([]);
   });
 });

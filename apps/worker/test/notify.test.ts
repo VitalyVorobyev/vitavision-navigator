@@ -140,7 +140,7 @@ describe("feedback", () => {
     expect(ok.status).toBe(200);
     const lines = (files["feedback/events.jsonl"] ?? "").trimEnd().split("\n");
     expect(lines).toHaveLength(2);
-    expect(JSON.parse(lines[1] ?? "")).toMatchObject({ itemId: "b", type: "dismiss" });
+    expect(JSON.parse(lines[1] ?? "")).toMatchObject({ itemId: "b", type: "dismiss", by: "app" });
 
     const bad = await app.request("/api/feedback", { method: "POST", body: JSON.stringify({ itemId: "B B", type: "nope" }) }, env);
     expect(bad.status).toBe(400);

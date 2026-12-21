@@ -2,6 +2,13 @@ import { z } from "zod";
 
 import { RepoName, Slug, Timestamp, Url } from "./common.ts";
 
+/**
+ * Who recorded a feedback event: a tap in the app, a planning session that finished the work, or a
+ * routine that found the item resolved live. Absent means a tap in the app (events before 2026-12-21).
+ */
+export const FeedbackAuthor = z.enum(["app", "session", "agent"]);
+export type FeedbackAuthor = z.infer<typeof FeedbackAuthor>;
+
 /** One line of `feedback/events.jsonl`: what the owner did with a suggestion. */
 export const FeedbackEvent = z.object({
   at: Timestamp,
@@ -16,11 +23,18 @@ export const FeedbackEvent = z.object({
   action: z.string().optional(),
   url: Url.optional(),
   note: z.string().optional(),
+  by: FeedbackAuthor.optional(),
 });
 export type FeedbackEvent = z.infer<typeof FeedbackEvent>;
 
-/** What the app sends: the Worker stamps the time. */
-export const FeedbackInput = FeedbackEvent.omit({ at: true });
+/** Appends one event as a JSON line to the log's text, keeping exactly one newline between lines. */
+export function appendFeedback(text: string | null | undefined, event: FeedbackEvent): string {
+  const base = text ?? "";
+  return `${base}${base && !base.endsWith("\n") ? "\n" : ""}${JSON.stringify(event)}\n`;
+}
+
+/** What the app sends: the Worker stamps the time and `by: "app"`. */
+export const FeedbackInput = FeedbackEvent.omit({ at: true, by: true });
 export type FeedbackInput = z.infer<typeof FeedbackInput>;
 
 /** Where an item stands after its feedback events. `open` items show; the rest are set aside. */
